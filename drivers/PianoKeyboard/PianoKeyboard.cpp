@@ -795,6 +795,8 @@ class PianoKeyboard : public IOService {
   IONotifier *fDisplayInterest = nullptr;
   volatile uint32_t fDisplayChanged = 0;
   uint64_t fPolicyLookupMs = 0, fDisplayLookupMs = 0, fDisplayReadMs = 0;
+  uint64_t fDisplayBlankMs = 0, fBlankTouchLastMs = 0;
+  uint32_t fBlankTouchTravel = 0;
   int fDisplayState = -1;
   // system sleep: the serving thread parks between kOff and kOn
   IOLock *fSleepLock = nullptr;
@@ -2039,7 +2041,26 @@ void PianoKeyboard::dispatch(const Report &r)
     if (fDisplayState != 0) backlight(fBacklight.input(now), "backlight (a touch after idle)");
     uint8_t out[2][kPointerBytes];
     const unsigned n = fPointer.touch(r.bytes, now, out);
-    if (n > 0 && fDisplayState == 0) notifyDisplayWake("touchpad");
+    if (n > 0 && fDisplayState == 0) {
+      // Gate touchpad display wake on a post-blank grace window (800 ms) plus a click or
+      // deliberate motion (>= 40 counts within 500 ms) so resting palms do not re-wake sleep.
+      if (now >= fDisplayBlankMs && now - fDisplayBlankMs >= 800) {
+        if (fBlankTouchLastMs && now > fBlankTouchLastMs + 500) fBlankTouchTravel = 0;
+        fBlankTouchLastMs = now;
+        bool wakeNow = false;
+        for (unsigned i = 0; i < n; ++i) {
+          if (out[i][0] != 0) { wakeNow = true; break; }
+          const int32_t dx = int16_t(le16(out[i] + 1));
+          const int32_t dy = int16_t(le16(out[i] + 3));
+          fBlankTouchTravel += uint32_t(dx < 0 ? -dx : dx) + uint32_t(dy < 0 ? -dy : dy);
+          if (fBlankTouchTravel >= 40u) { wakeNow = true; break; }
+        }
+        if (wakeNow) {
+          fBlankTouchTravel = 0;
+          notifyDisplayWake("touchpad");
+        }
+      }
+    }
     for (unsigned i = 0; i < n; ++i) {
       const IOReturn rc = send(Kind::touchpad, out[i], kPointerBytes);
       if (fHid[1] && ++fPointerSent <= 3) note("pointer report %u to macOS: %s", fPointerSent, rc ? "handleReport FAILED" : "handleReport ok");
@@ -2357,8 +2378,11 @@ void PianoKeyboard::readDisplay(uint64_t now)
   }
   if (state != fDisplayState) {
     fDisplayState = state;
-    if (state == 0 && fAttached && fCover.running()) {
-      sendCommand(kCmdBacklight, 0, "keyboard backlight off (display off)");
+    fBlankTouchTravel = 0;
+    fBlankTouchLastMs = 0;
+    if (state == 0) {
+      fDisplayBlankMs = now;
+      if (fAttached && fCover.running()) sendCommand(kCmdBacklight, 0, "keyboard backlight off (display off)");
     } else if (state == 1 && fAttached && fCover.running()) {
       backlight(fBacklight.input(now), "backlight (display on)");
     }

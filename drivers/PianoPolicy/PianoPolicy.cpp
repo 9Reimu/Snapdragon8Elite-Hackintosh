@@ -318,7 +318,7 @@ class PianoPolicy : public IOService {
   bool fDisplayPollLogged = false;
   volatile uint32_t fStatusRises = 0, fRootClamshell = 0, fRootClamshellSeen = 0;
   uint32_t fStatusRisesSeen = 0;
-  volatile uint64_t fSleepAskedMs = 0, fWakeAskedMs = 0;
+  volatile uint64_t fSleepAskedMs = 0, fSleepEnterMs = 0, fWakeAskedMs = 0;
   volatile uint32_t fCancelWakePending = 0;
   bool fPmJoined = false, fWentOff = false;
   bool fSleepOn = false;
@@ -525,7 +525,20 @@ IOReturn PianoPolicy::rootInterest(void *target, void *, UInt32 type, IOService 
     self->kick(kRoot);
     return kIOReturnSuccess;
   }
+  if (type == kIOMessageSystemWillSleep) {
+    uint64_t expected = 0;
+    const uint64_t now = nowMs();
+    __atomic_compare_exchange_n(&self->fSleepEnterMs, &expected, now ? now : 1u, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+    return kIOReturnSuccess;
+  }
+  if (type == kIOMessageSystemWillNotSleep) {
+    __atomic_store_n(&self->fSleepEnterMs, 0u, __ATOMIC_RELEASE);
+    __atomic_store_n(&self->fCancelWakePending, 0u, __ATOMIC_RELEASE);
+    self->kick(kRoot);
+    return kIOReturnSuccess;
+  }
   if (type == kIOMessageSystemHasPoweredOn) {
+    __atomic_store_n(&self->fSleepEnterMs, 0u, __ATOMIC_RELEASE);
     if (__atomic_exchange_n(&self->fCancelWakePending, 0u, __ATOMIC_ACQ_REL)) {
       if (IOPMrootDomain *root = getPMRootDomain()) {
         root->requestUserActive(self, "power-key cancel wake");
@@ -668,7 +681,10 @@ void PianoPolicy::perform(const Actions &a, const Inputs &in, bool fromThread)
       case Kind::root:
         __atomic_add_fetch(&fRootSent, 1u, __ATOMIC_RELAXED);
         if (fConfig.act && x.value == kSleepNow) {
-          __atomic_store_n(&fSleepAskedMs, nowMs(), __ATOMIC_RELEASE);
+          const uint64_t now = nowMs();
+          __atomic_store_n(&fSleepAskedMs, now, __ATOMIC_RELEASE);
+          uint64_t expected = 0;
+          __atomic_compare_exchange_n(&fSleepEnterMs, &expected, now ? now : 1u, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
           __atomic_store_n(&fCancelWakePending, 0u, __ATOMIC_RELEASE);
         }
         if (fConfig.act && root) root->receivePowerNotification(x.value);
@@ -679,8 +695,10 @@ void PianoPolicy::perform(const Actions &a, const Inputs &in, bool fromThread)
         const uint64_t now = nowMs();
         if (fConfig.act) __atomic_store_n(&fWakeAskedMs, now, __ATOMIC_RELEASE);
         if (fConfig.act && root) {
+          const uint64_t sleepEnterMs = __atomic_load_n(&fSleepEnterMs, __ATOMIC_ACQUIRE);
           const uint64_t sleepMs = __atomic_load_n(&fSleepAskedMs, __ATOMIC_ACQUIRE);
-          if (in.screen == Screen::off || (sleepMs && now >= sleepMs && now - sleepMs < 45000)) {
+          const uint64_t sleepRefMs = sleepEnterMs ? sleepEnterMs : sleepMs;
+          if (in.screen == Screen::off || (sleepRefMs && now >= sleepRefMs && now - sleepRefMs < 45000)) {
             const IOReturn cr = static_cast<IOService *>(root)->callPlatformFunction(
                 "piano-sleep-cancel", false, const_cast<char *>("PianoPolicy"),
                 const_cast<char *>(x.why), nullptr, nullptr);
@@ -879,18 +897,22 @@ IOReturn PianoPolicy::setPowerState(unsigned long state, IOService *)
   if (!fPmJoined) return pianopower::kAckNow;
   if (state == pianopower::kOff) {
     fWentOff = true;
-    const uint64_t sleepMs = __atomic_load_n(&fSleepAskedMs, __ATOMIC_ACQUIRE);
+    const uint64_t sleepEnterMs = __atomic_load_n(&fSleepEnterMs, __ATOMIC_ACQUIRE);
     const uint64_t wakeMs = __atomic_load_n(&fWakeAskedMs, __ATOMIC_ACQUIRE);
     const uint64_t now = nowMs();
-    if (fConfig.act && wakeMs && wakeMs > sleepMs && now >= wakeMs && now - wakeMs < 45000) {
+    const Inputs in = gather(false);
+    // Only cancel an in-flight sleep when user wake was requested AFTER this sleep
+    // transition began (never on stale post-wake timestamps) and never while the cover is closed.
+    if (fConfig.act && in.lid != Lid::closed && sleepEnterMs && wakeMs &&
+        wakeMs >= sleepEnterMs && now >= wakeMs && now - wakeMs < 45000) {
       if (IOPMrootDomain *root = getPMRootDomain()) {
         const IOReturn cr = static_cast<IOService *>(root)->callPlatformFunction(
             "piano-sleep-cancel", false, const_cast<char *>("PianoPolicy"),
             const_cast<char *>("user wake requested during sleep entry"), nullptr, nullptr);
         if (cr == kIOReturnSuccess) {
           __atomic_store_n(&fCancelWakePending, 1u, __ATOMIC_RELEASE);
-          note("sleep: cancelled in-flight suspend (user wake %llu ms after sleep request)",
-               static_cast<unsigned long long>(wakeMs - sleepMs));
+          note("sleep: cancelled in-flight suspend (user wake %llu ms after sleep entry)",
+               static_cast<unsigned long long>(wakeMs - sleepEnterMs));
         }
       }
     }
@@ -898,6 +920,7 @@ IOReturn PianoPolicy::setPowerState(unsigned long state, IOService *)
   }
   if (!fWentOff) return pianopower::kAckNow;
   fWentOff = false;
+  __atomic_store_n(&fSleepEnterMs, 0u, __ATOMIC_RELEASE);
   if (__atomic_exchange_n(&fCancelWakePending, 0u, __ATOMIC_ACQ_REL)) {
     if (IOPMrootDomain *root = getPMRootDomain()) {
       root->requestUserActive(this, "power-key cancel wake");
