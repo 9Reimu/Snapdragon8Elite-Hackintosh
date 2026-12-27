@@ -617,9 +617,13 @@ static void parallelBuckMipps67W() {
     CHECK(b.s.ibat_target_ma == 12000);                     // full dual-path target
     CHECK(b.p.out.buck_icl_ma == 2200);                     // 3800 + 2200 = 6000 mA MiPPS budget
     CHECK(b.p.out.buck_fcc_ma == 4400);                     // min(12000 - 7600, 2 * 2200, 4500)
-    // Die temp rising to 115 C immediately drops buck back to 500/500 while CP stays safe.
+    // Live SC8541 ibus_ma overshoot above 3800 mA immediately trims parallel buck ICL so total IBUS stays <= 6000 mA.
     b.pumpObeys = false;
     b.d.adc.valid = (1u << PIANO_CP_ADC_IBUS) | (1u << PIANO_CP_ADC_TDIE) | (1u << PIANO_CP_ADC_VBUS);
+    b.d.adc.ibus_ma = 4600; b.d.adc.vbus_mv = 9000; b.d.adc.tdie_dc = 600;
+    b.tick(100);
+    CHECK(b.p.out.buck_icl_ma == 1400 && b.p.out.buck_fcc_ma == 2800);
+    // Die temp rising to 115 C immediately drops buck back to 500/500 while CP stays safe.
     b.d.adc.ibus_ma = 3800; b.d.adc.vbus_mv = 9000; b.d.adc.tdie_dc = 1150;
     b.tick(100);
     CHECK(b.p.out.buck_icl_ma == 500 && b.p.out.buck_fcc_ma == 500);

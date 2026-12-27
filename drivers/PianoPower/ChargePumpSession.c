@@ -410,7 +410,7 @@ static int may_start(Ctx *x)
     if (y->vbat_min_mv < vbat_min_start || y->vbat_max_mv <= 0 ||
         y->vbat_max_mv >= PIANO_CPS_VBAT_START_MAX_MV - START_HYS_MV || y->vbat_max_mv >= cv_mv(c) - CV_ENTER_MV)
         return 0;
-    const int32_t tbat_start_max = c->thermal_high ? 53 : PIANO_CPS_TBAT_START_MAX;
+    const int32_t tbat_start_max = c->thermal_high ? 47 : PIANO_CPS_TBAT_START_MAX;
     if (dc_floor(y->t_cool_dc) < PIANO_CPS_TBAT_START_MIN || dc_ceil(y->t_warm_dc) > tbat_start_max) return 0;
     if (!y->conn_valid || dc_ceil(y->t_conn_dc) >= PIANO_CPS_CONN_MAX_C) return 0;
     if (adc_has(d, PIANO_CP_ADC_TDIE) && dc_ceil(d->adc.tdie_dc) >= PIANO_CPS_TDIE_START_MAX) return 0;
@@ -746,7 +746,8 @@ void piano_cp_decide(const PianoCpConfig *c, const PianoCpSys *sys, const struct
              (s->buck_icl_ma > 500u && drv->adc.ibus_ma >= PARALLEL_BUCK_KEEP_IBUS_MA));
         if (parallel_ready) {
             const uint32_t total_ibus = total_ibus_budget_for(sys, drv, s, s->req_mv ? s->req_mv : PIANO_CPS_REQ_MIN_MV);
-            const uint32_t rem_ibus = total_ibus > s->ibus_target_ma ? total_ibus - s->ibus_target_ma : 0u;
+            const uint32_t sc_ibus = umax(s->ibus_target_ma, drv->adc.ibus_ma > 0 ? (uint32_t)drv->adc.ibus_ma : 0u);
+            const uint32_t rem_ibus = total_ibus > sc_ibus ? total_ibus - sc_ibus : 0u;
             const uint32_t rem_ibat = s->ibat_target_ma > 2u * s->ibus_target_ma ? s->ibat_target_ma - 2u * s->ibus_target_ma : 0u;
             uint32_t want_icl = umin(rem_ibus, PARALLEL_BUCK_ICL_MAX_MA) / 50u * 50u;
             if (want_icl < 500u) want_icl = 500u;

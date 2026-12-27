@@ -232,6 +232,24 @@ static void test_sequence_and_os4_67w()
         CHECK(piano_mca_scan_classify_ex(&wake, 1, variant != 8, 1, 2) ==
               (variant ? PIANO_MCA_ABI_UNKNOWN : PIANO_MCA_ABI_OS4), "wake scalar requires intact shifted sink evidence");
     }
+    // Post-sleep MiPPS-verified Xiaomi 67W compact 3-entry OS4 list (#1:5-11V@6.1A,#2:5V@3A,#3:9V@3A, 0x21013=6).
+    for (int variant = 0; variant < 5; ++variant) {
+        PianoMcaScan wake = scan;
+        uint8_t flag[256] = {}, list[256] = {}, obj[256] = {};
+        flag[0] = variant == 1 ? 2 : 1;
+        wr_pdo(list, 0, 5000, 11000, 6100);
+        wr_pdo(list, 1, 5000, 5000, 3000);
+        wr_pdo(list, 2, 9000, 9000, 3000);
+        obj[0] = variant == 2 ? 8 : 6;
+        if (variant == 3) obj[100] = 1;
+        if (variant == 4) wr_pdo(list, 1, 5000, 5000, 2000);
+        piano_mca_scan_record(&wake, piano_mca_scan_index(0x21011u), 0, flag, 256u);
+        piano_mca_scan_record(&wake, piano_mca_scan_index(0x21012u), 0, list, 256u);
+        piano_mca_scan_record(&wake, piano_mca_scan_index(0x21013u), 0, obj, 256u);
+        CHECK(piano_mca_scan_classify_ex(&wake, 1, 1, 1, 2) ==
+              (variant ? PIANO_MCA_ABI_UNKNOWN : PIANO_MCA_ABI_OS4),
+              "post-sleep MiPPS compact OS4 list classifies OS4 and rejects malformed variants");
+    }
     const PianoMcaAbi abi = piano_mca_scan_classify(&scan, 1, 1, 1);
     CHECK(abi == PIANO_MCA_ABI_OS4, "classified as PIANO_MCA_ABI_OS4");
     CHECK(piano_mca_pd_id(abi, 0x21018u) == 0x21019u, "OS4 PD_FIXED mapped to 0x21019");

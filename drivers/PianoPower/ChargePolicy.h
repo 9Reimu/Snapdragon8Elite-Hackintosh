@@ -130,8 +130,9 @@ typedef struct {
     uint8_t hv_pdo_step;   /* r9.14 guarded Fixed-9V Source-PDO stepping above RDO operating current (default 0; opt-in with hv_caps):
                             * steps 1600 -> 2000 -> 2500 mA within SourcePDO headroom, skin/board thermals, and Hard_Reset/sag latch */
     uint8_t thermal_high;  /* piano-power-thermal-high (default 0): opt-in high-thermal charging envelope up to the 55 degC JEITA
-                            * ceiling (skin derate/stop 55/58 degC, HV skin tiers 55/56/57 degC, FCC/FV hot 55/53 degC, HV pack max
-                            * 54 degC, kick max 54 degC). 0 keeps the conservative 41-48 degC defaults. */
+                            * ceiling with warm pre-cutoff derating (skin derate/stop 46/48 degC, HV skin tiers 45/46/47 degC,
+                            * FCC derate >50 degC, FV hot 52/50 degC, CP warm derate 50 degC / exit 55 degC, HV pack max 54 degC,
+                            * kick max 52 degC). 0 keeps the conservative 41-48 degC defaults. */
     uint8_t bypass_hv;     /* piano-power-bypass-hv (default 0): opt-in 9 V PD/PPS power-path retention during battery-health SOC
                             * hold (PIANO_CHG_OFF_LIMIT; battery charging stays disabled while 9 V carries system load). */
 } PianoChargeConfig;

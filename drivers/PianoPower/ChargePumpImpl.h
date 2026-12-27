@@ -67,7 +67,7 @@ inline bool Sc8541::writeChecked(I2cBus &bus, uint8_t reg, uint8_t mask, uint8_t
     uint8_t back2 = 0;
     if (!readReg(bus, reg, &back2)) return false;
     if ((back2 & mask) != value) {
-      failReg_ = reg; failExp_ = value; failGot_ = back2;
+      failReg_ = reg; failExp_ = value; failGot_ = uint8_t(back2 & mask);
       fail(PIANO_CP_FAULT_READBACK);
       return false;
     }
@@ -254,7 +254,7 @@ inline void Sc8541::stop(I2cBus &bus, uint32_t reason)
   const uint8_t stopVal = uint8_t(base & ~(PIANO_CP_CHG_EN | PIANO_CP_EN_BYPASS));
   if (read && bus.writeRegisterByte(PIANO_CP_ADDRESS, PIANO_CP_REG_CTRL2, stopVal) == I2cResult::ok) {
     // On a watchdog/OCP fault stop, hardware protection may already be compromised: confirm CHG_EN cleared immediately
-    // rather than waiting PIANO_CP_GUARD_MS (250 ms) for guard() in case a wire bit-flip corrupted the stop write.
+    // rather than waiting PIANO_CP_GUARD_MS (500 ms) for guard() in case a wire bit-flip corrupted the stop write.
     if (reason == 0x57444f47u /* 'WDOG' */ || reason == 0x4f435053u /* 'OCPS' */) {
       uint8_t verify = 0;
       if (bus.readRegisterByte(PIANO_CP_ADDRESS, PIANO_CP_REG_CTRL2, &verify) != I2cResult::ok ||

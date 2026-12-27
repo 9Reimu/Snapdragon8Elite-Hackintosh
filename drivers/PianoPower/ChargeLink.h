@@ -108,6 +108,15 @@ struct MippsPdoBinding {
     for (unsigned i = 0; i < 7; ++i) for (unsigned k = 0; k < 3; ++k)
       out[i][k] = i == 0 ? m.pdo[1][k] : i == 6 ? m.pdo[0][k] : 0;
   }
+  void relink(uint32_t newLink) {
+    if (!link || !attach || !newLink) { *this = MippsPdoBinding{}; return; }
+    link = newLink;
+    bound = false;
+    bootstrap = 0;
+    boundMs = 0;
+    observedNine = false;
+    observedFull = false;
+  }
   void begin(const PianoMca &m, const PianoChargeContract &c, uint32_t seq, uint64_t now) {
     *this = MippsPdoBinding{};
     if (m.abi != PIANO_MCA_ABI_OS4 || !m.abi_guarded || !seq || !m.links || !piano_contract_fresh(&c, now) ||
@@ -441,9 +450,9 @@ class ChargeLink {
           has(McaType) && m.value[McaType] == PIANO_MCA_TYPE_PD_PPS &&
           c.offer_pdo[6][0] == 5000 && c.offer_pdo[6][1] == 11000 && c.offer_pdo[6][2] == m.pdo[0][2] &&
           v.skin && v.skin->version == PIANO_SKIN_TEMPS_VERSION && v.skin->virtual_valid &&
-          v.skin->virtual_milli_c >= 0 && (v.skin->virtual_milli_c < (thermalHigh ? 54000 : 40000) ||
+          v.skin->virtual_milli_c >= 0 && (v.skin->virtual_milli_c < (thermalHigh ? 44000 : 40000) ||
             (v.compactReduced && v.compactFullSeen && m.pdo_raw_ma[0] == 6100 &&
-             v.skin->virtual_milli_c < (thermalHigh ? 58000 : 44000)))) {
+             v.skin->virtual_milli_c < (thermalHigh ? 47000 : 44000)))) {
         // Only nominate the full buck budget after the same cable has held
         // an object #6 full RDO (or on fresh verified 6.1 A 5 V 3 A hot-replug).
         // Policy still checks the live thermal cap, current barrier and new contract.

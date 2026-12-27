@@ -2859,14 +2859,21 @@ void PianoPower::logFirmwareContract()
        c.protocol == PIANO_CONTRACT_PPS ? "PPS" : "fixed", c.mv, c.ma, c.source_ma, c.rdo, c.generation);
 }
 
+static uint64_t gContractRetryMs = 0;
+static constexpr uint64_t kContractRetryCooldownMs = 350u;
+
 void PianoPower::pumpMca(uint64_t now)
 {
   uint8_t out[PIANO_CONTRACT_REQUEST_MAX];
   if (fPolicyOn && gArgs.ucsi) {
-    if (now >= fContractRefresh) {piano_contract_refresh(&fContract); fContractRefresh = now + 5000;}
-    else if (gCpSess && gCpSess->plan.owns_volt && !fContract.valid && !fContract.quarantined &&
-             fContract.stage == PianoContractIdle && !fContract.wanted) {
+    if (now >= fContractRefresh) {
       piano_contract_refresh(&fContract);
+      fContractRefresh = now + 5000;
+      gContractRetryMs = now + kContractRetryCooldownMs;
+    } else if (gCpSess && gCpSess->plan.owns_volt && !fContract.valid && !fContract.quarantined &&
+               fContract.stage == PianoContractIdle && !fContract.wanted && now >= gContractRetryMs) {
+      piano_contract_refresh(&fContract);
+      gContractRetryMs = now + kContractRetryCooldownMs;
     }
     const uint32_t n = piano_contract_next(&fContract, now, out);
     if (n && piano_adsp_send(fChannel, out, n)) { fContract.timeout_layer = 1; piano_contract_timeout(&fContract, now); }
@@ -3054,6 +3061,7 @@ void PianoPower::serviceMca(uint64_t now)
     piano_mca_hv_watchdog_reset(&gHvWatchdog);
     gHvWatchdogTripLogged = false;
     fContractRefresh = now;
+    gContractRetryMs = 0;
     fRequestDue = fPanDue = fUcsiDue = 0;
     fCycleDue = now + 5000;
     fWasUp = ready;
@@ -3080,8 +3088,10 @@ void PianoPower::serviceMca(uint64_t now)
         fLink.cancelQueued(fMca, cpOwns);
         fLink.requestDecision();
       }
-      if (cr < 0 && fContract.last_error == PIANO_CONTRACT_CHANGED && !fContract.quarantined) {
+      if (cr < 0 && fContract.last_error == PIANO_CONTRACT_CHANGED && !fContract.quarantined &&
+          now >= gContractRetryMs) {
         piano_contract_refresh(&fContract);
+        gContractRetryMs = now + kContractRetryCooldownMs;
       }
       if (cr == 2 || cr < 0) fLink.requestDecision();
       if (cr == 2 && fContract.pdo_fallback) logFirmwareContract();
@@ -3232,11 +3242,21 @@ bool PianoPower::policyAsked()
 void PianoPower::relinkMca(uint64_t now, const char *why)
 {
   note("mca: %s: the charger codec is linked again (board configuration, port enable, UCSI read, every property read again)", why);
+  const bool keepMippsBind = gMippsPdos.link && gMippsPdos.attach == gMippsAttachSeq &&
+                             gMippsAttachSeq != 0 && gMippsWasAttached &&
+                             !gMippsActive && gMipps.state == PIANO_MIPPS_DONE &&
+                             gMipps.verified && gMipps.cleared && !gMipps.error;
   piano_mca_link(&fMca, 0);
   piano_mca_link(&fMca, 1);
+  if (keepMippsBind) {
+    gMippsPdos.relink(fMca.links);
+    gMippsStartLink = fMca.links;
+    gMippsBindStage = 3u;
+  }
   if (gArgs.mcaScan) { piano_mca_scan_sched_reset(&gMcaScanSched); gMcaScanAbi = PIANO_MCA_ABI_UNKNOWN; gMcaScanLastPdoN = 0; gMcaAbi = PIANO_MCA_ABI_UNKNOWN; }
   piano_mca_hv_watchdog_reset(&gHvWatchdog); gHvWatchdogTripLogged = false;
   piano_contract_link(&fContract, 1);
+  gContractRetryMs = 0;
   fContractRefresh = now;
   fRequestDue = fPanDue = fUcsiDue = 0;
   fCycleDue = now + 5000;
@@ -3626,8 +3646,8 @@ void PianoPower::stepPolicy(uint64_t now)
       if (!fLink.cfg.rp_cap_ma || fLink.cfg.rp_cap_ma > 1500u) fLink.cfg.rp_cap_ma = 1500u;
     }
     if (cpBarrier) {
-      fLink.cfg.icl_cap_ma = cpParallel ? uint16_t(gCpSess->plan.out.buck_icl_ma) : 500u;
-      fLink.cfg.fcc_cap_ma = cpParallel ? uint16_t(gCpSess->plan.out.buck_fcc_ma) : 500u;
+      fLink.cfg.icl_cap_ma = 500u;
+      fLink.cfg.fcc_cap_ma = 500u;
     }
     const uint32_t prevHv = fLink.st.hv, prevWant = fLink.st.volt_want_value;
     const uint64_t prevAsk = fLink.st.hv_asked_ms;

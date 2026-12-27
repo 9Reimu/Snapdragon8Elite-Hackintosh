@@ -293,15 +293,15 @@ uint32_t piano_charge_fcc_full(int cls, int hv_on)
     }
 }
 
-static int32_t pps_skin_reduce_dc(const PianoChargeConfig *c) {return c->thermal_high ? 550 : PPS_SKIN_REDUCE_DC;}
-static int32_t pps_skin_stop_dc(const PianoChargeConfig *c) {return c->thermal_high ? 580 : PPS_SKIN_STOP_DC;}
-static int32_t hv_skin_tier1_dc(const PianoChargeConfig *c) {return c->thermal_high ? 550 : HV_SKIN_TIER1_DC;}
-static int32_t hv_skin_tier2_dc(const PianoChargeConfig *c) {return c->thermal_high ? 560 : HV_SKIN_TIER2_DC;}
-static int32_t hv_skin_tier3_dc(const PianoChargeConfig *c) {return c->thermal_high ? 570 : HV_SKIN_TIER3_DC;}
-static int32_t fcc_derate_from(const PianoChargeConfig *c) {return c->thermal_high ? 55 : FCC_DERATE_FROM;}
-static int32_t term_hot_c(const PianoChargeConfig *c) {return c->thermal_high ? 55 : TERM_HOT_C;}
-static int32_t term_cool_c(const PianoChargeConfig *c) {return c->thermal_high ? 53 : TERM_COOL_C;}
-static int32_t kick_t_max_c(const PianoChargeConfig *c) {return c->thermal_high ? 54 : KICK_T_MAX_C;}
+static int32_t pps_skin_reduce_dc(const PianoChargeConfig *c) {return c->thermal_high ? 460 : PPS_SKIN_REDUCE_DC;}
+static int32_t pps_skin_stop_dc(const PianoChargeConfig *c) {return c->thermal_high ? 480 : PPS_SKIN_STOP_DC;}
+static int32_t hv_skin_tier1_dc(const PianoChargeConfig *c) {return c->thermal_high ? 450 : HV_SKIN_TIER1_DC;}
+static int32_t hv_skin_tier2_dc(const PianoChargeConfig *c) {return c->thermal_high ? 460 : HV_SKIN_TIER2_DC;}
+static int32_t hv_skin_tier3_dc(const PianoChargeConfig *c) {return c->thermal_high ? 470 : HV_SKIN_TIER3_DC;}
+static int32_t fcc_derate_from(const PianoChargeConfig *c) {return c->thermal_high ? 50 : FCC_DERATE_FROM;}
+static int32_t term_hot_c(const PianoChargeConfig *c) {return c->thermal_high ? 52 : TERM_HOT_C;}
+static int32_t term_cool_c(const PianoChargeConfig *c) {return c->thermal_high ? 50 : TERM_COOL_C;}
+static int32_t kick_t_max_c(const PianoChargeConfig *c) {return c->thermal_high ? 52 : KICK_T_MAX_C;}
 static int32_t hv_tbat_max_c(const PianoChargeConfig *c) {return c->thermal_high ? 54 : 45;}
 
 static uint32_t fcc_thermal_from(uint32_t full, int t_valid, int32_t t_c, int32_t derate_from)
@@ -2122,7 +2122,8 @@ static void decide_inner(const PianoChargeConfig *c, const PianoChargeInput *in,
             s->fcc_full = s->fcc_pending_full = 0;
         }
     }
-    if (notify_hold(c, in, s, &t, now, charge_ok)) {
+    const int hold_charge_ok = charge_ok || (c->bypass_hv && p->why_off == PIANO_CHG_OFF_LIMIT && s->enable_set == 0);
+    if (notify_hold(c, in, s, &t, now, hold_charge_ok)) {
         /* T-14b: the limits in force stay; only a board hold may act in this decision. The burst's start is latched as strict_hv
          * does, so its 5 s bound on a notification storm still counts from the first one. */
         s->notify_holds++;
@@ -2262,16 +2263,26 @@ static void decide_inner(const PianoChargeConfig *c, const PianoChargeInput *in,
     const uint32_t cp_live_safety = PIANO_CHG_SAFE_BOARD | PIANO_CHG_SAFE_LPD_DRY | PIANO_CHG_SAFE_DTPT;
     int32_t cp_chgr_c = 0;
     const int cp_chgr_ok = !s->chgr_hot && (!board_c(in, PIANO_CHG_IN_CHGR, in->t_chgr_dc, &cp_chgr_c) || cp_chgr_c < CHGR_COOL_C);
-    const int cp_parallel = c->strict_contract && c->thermal_high && hv_caps(c) &&
+    const int cp_contract_ok = strict_contract(in) && (in->valid & PIANO_CHG_IN_SOURCE) &&
+                               in->contract_protocol == 2 && in->contract_mv >= 6500 &&
+                               in->contract_ma >= 1000u && !s->contract_mode_change;
+    const int cp_parallel = c->strict_contract && c->thermal_high && hv_caps(c) && cp_contract_ok &&
                             in->cp_buck_icl_ma > 500u && in->cp_buck_fcc_ma > 500u &&
                             !(in->safety & PIANO_CHG_SAFE_CP_OFF) &&
                             (in->safety & cp_live_safety) == cp_live_safety &&
-                            charge_ok && !s->sleeping && !s->conn_hot && cp_chgr_ok &&
+                            charge_ok && !s->sleeping && !s->conn_hot && cp_chgr_ok && !s->pps_skin_hot &&
                             conn_allows_rp(in, s) && gauge_fresh(in, now) && t.valid &&
                             t.cool >= 15 && t.warm <= hv_tbat_max_c(c) &&
                             !in->faults && (in->valid & PIANO_CHG_IN_BUS) && in->bus_mv >= 6500;
     if (cp_parallel) {
-        icl = board_cap(s, p, umin(in->cp_buck_icl_ma, PIANO_CHG_ICL_ABS_MAX));
+        uint32_t cp_icl = umin(in->cp_buck_icl_ma, umin(PIANO_CHG_ICL_ABS_MAX, in->contract_ma));
+        cp_icl = umin(cp_icl, piano_charge_hv_skin_cap(s->hv_skin_tier));
+        if (skin_valid(in) && in->t_skin_dc >= pps_skin_reduce_dc(c)) cp_icl = umin(cp_icl, HV_PD_ROW_MA);
+        if (s->ramp_ceiling_ma) cp_icl = umin(cp_icl, s->ramp_ceiling_ma);
+        if ((in->valid & PIANO_CHG_IN_AICL) && in->aicl_ma >= (int32_t)PIANO_CHG_ICL_DEFAULT &&
+            ((uint32_t)in->aicl_ma < 500u || (s->icl_set > 500u && (uint32_t)in->aicl_ma + 250u < s->icl_set)))
+            cp_icl = umin(cp_icl, (uint32_t)in->aicl_ma);
+        icl = board_cap(s, p, umax(cp_icl, PIANO_CHG_ICL_DEFAULT));
         full = umin(in->cp_buck_fcc_ma, umin(PIANO_CHG_FCC_CP_PARALLEL, 2u * icl));
         p->icl_why = PIANO_CHG_ICL_9V;
     }
@@ -2413,9 +2424,10 @@ static const struct {uint32_t mv, ma;} kCpFfc[] = {{4144, 12400}, {4300, 10650},
 uint32_t piano_charge_cp_ibat_ma(const PianoChargeCpInput *in, PianoChargeCpState *s)
 {
     if (!in->verified || !in->t_valid) return 0;
-    const int32_t tbat_warm = in->thermal_high ? 55 : CP_TBAT_WARM;
+    const int32_t tbat_warm = in->thermal_high ? 50 : CP_TBAT_WARM;
     const int32_t tbat_exit = in->thermal_high ? 55 : CP_TBAT_EXIT;
-    const int32_t ffc_t_max = in->thermal_high ? 55 : 48;
+    const int32_t ffc_t_max = in->thermal_high ? 50 : 48;
+    const int32_t vbat_min_start = in->thermal_high ? 3600 : CP_VBAT_MIN_MV;
     const uint8_t profile = in->full_charge && in->soc_valid && in->soc_max_pct < CP_FFC_SOC && in->t_cool_c >= CP_TBAT_FULL &&
                             in->t_warm_c < ffc_t_max ? PIANO_CHG_CP_FFC : PIANO_CHG_CP_NORMAL;
     if (profile != s->profile) {s->profile = profile; s->stage = 0;}
@@ -2423,7 +2435,7 @@ uint32_t piano_charge_cp_ibat_ma(const PianoChargeCpInput *in, PianoChargeCpStat
     const int32_t cell = in->cell_ma_max < 0 ? -in->cell_ma_max : in->cell_ma_max;
     if (in->running) {
         if (in->t_cool_c < CP_TBAT_MIN || in->t_warm_c >= tbat_exit || in->vbat_max_mv >= vbat_max || cell >= CP_CELL_OCP_MA) return 0;
-    } else if (in->vbat_min_mv < CP_VBAT_MIN_MV || in->vbat_max_mv >= vbat_max - CP_VBAT_HYS_MV || cell >= CP_CELL_OCP_MA ||
+    } else if (in->vbat_min_mv < vbat_min_start || in->vbat_max_mv >= vbat_max - CP_VBAT_HYS_MV || cell >= CP_CELL_OCP_MA ||
                in->t_cool_c < CP_TBAT_MIN || in->t_warm_c >= tbat_warm - CP_TBAT_HYS) {
         return 0;
     }
