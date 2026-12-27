@@ -346,8 +346,8 @@ class UserlandTests(unittest.TestCase):
 
 
 class UserlandStatusTests(unittest.TestCase):
-    def test_piano_status_removed(self):
-        self.assertFalse((ROOT / 'tooling/native/piano-status').exists())
+    def test_piano_status_opt_in_standalone(self):
+        self.assertTrue((ROOT / 'tooling/native/piano-status/build-piano-status.sh').exists())
         values = tomllib.loads((ROOT / 'configs/userland.toml').read_text())
         names = [u.get('name') for u in values['unit']]
         self.assertNotIn('piano-status', names)
