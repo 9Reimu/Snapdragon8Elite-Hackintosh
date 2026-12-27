@@ -210,6 +210,7 @@ struct LinkView {
   bool mippsBusy = false;                     // MiPPS runs or owes its 0x21002 = 0: no voltage step (an authentication)
   bool cpFirst = false;                       // charge/mipps2: the armed pump would start from this 5 V (no 9 V request now)
   bool mippsPending = false;                  // charge/mipps2: MiPPS will run on this attach and has not finished (no 9 V first)
+  uint16_t cpBuckIclMa = 0, cpBuckFccMa = 0;  // parallel PMIH0108 buck share during MiPPS CC (0: 500 mA barrier)
 };
 
 struct LinkReadback {
@@ -298,6 +299,7 @@ class ChargeLink {
     piano_mca_allow_icl(&m, piano_charge_icl_max(&cfg));   // the codec's bound follows the policy's (1600 unless stepped higher)
     // charge/pd1: the charge current up to the stock 9 V rows (3500) and the warm float (0x2007 = 4400 / 4060) only with their options
     piano_mca_allow_fast(&m, cfg.hv_caps, cfg.fv_hot);
+    piano_mca_allow_cp_parallel(&m, cfg.thermal_high && cfg.hv_caps);
   }
 
   void syncPpsOption(PianoMca &m) const {m.pps_allowed = m.policy && ppsEnabled();}
@@ -310,7 +312,8 @@ class ChargeLink {
     return age <= v.nowMs && v.nowMs - age >= v.chargerPdUpMs;
   }
 
-  static void fill(PianoChargeInput &x, const PianoMca &m, const LinkView &v, bool ownBusGuard = false)
+  static void fill(PianoChargeInput &x, const PianoMca &m, const LinkView &v, bool ownBusGuard = false,
+                   bool thermalHigh = false)
   {
     x = PianoChargeInput();
     x.now_ms = v.nowMs;
@@ -328,6 +331,8 @@ class ChargeLink {
     if (v.mippsBusy) {x.valid |= PIANO_CHG_IN_VERIFY; x.verify = 1;}
     x.mipps_pending = (v.mippsPending || v.mippsBusy) ? 1 : 0;
     x.cp_first = v.cpFirst ? 1 : 0;
+    x.cp_buck_icl_ma = v.cpBuckIclMa;
+    x.cp_buck_fcc_ma = v.cpBuckFccMa;
     if (has(McaTbat)) {x.valid |= PIANO_CHG_IN_TBAT; x.tbat_c = m.value[McaTbat];}
     if (has(McaAiclStatus)) {x.valid |= PIANO_CHG_IN_AICL; x.aicl_ma = m.value[McaAiclStatus];}
     if (has(McaPdos)) {
@@ -436,8 +441,9 @@ class ChargeLink {
           has(McaType) && m.value[McaType] == PIANO_MCA_TYPE_PD_PPS &&
           c.offer_pdo[6][0] == 5000 && c.offer_pdo[6][1] == 11000 && c.offer_pdo[6][2] == m.pdo[0][2] &&
           v.skin && v.skin->version == PIANO_SKIN_TEMPS_VERSION && v.skin->virtual_valid &&
-          v.skin->virtual_milli_c >= 0 && (v.skin->virtual_milli_c < 40000 ||
-            (v.compactReduced && v.compactFullSeen && m.pdo_raw_ma[0] == 6100 && v.skin->virtual_milli_c < 44000))) {
+          v.skin->virtual_milli_c >= 0 && (v.skin->virtual_milli_c < (thermalHigh ? 54000 : 40000) ||
+            (v.compactReduced && v.compactFullSeen && m.pdo_raw_ma[0] == 6100 &&
+             v.skin->virtual_milli_c < (thermalHigh ? 58000 : 44000)))) {
         // Only nominate the full buck budget after the same cable has held
         // an object #6 full RDO (or on fresh verified 6.1 A 5 V 3 A hot-replug).
         // Policy still checks the live thermal cap, current barrier and new contract.
@@ -576,7 +582,7 @@ class ChargeLink {
     const bool buckPps = st.volt_want_prop == PIANO_CHG_PPS;
     syncPpsOption(m);
     const bool wasOwnBus = (in.valid & PIANO_CHG_IN_OWN_BUS) != 0;
-    fill(in, m, v, cfg.own_bus != 0);
+    fill(in, m, v, cfg.own_bus != 0, cfg.thermal_high != 0);
     if (!wasOwnBus && (in.valid & PIANO_CHG_IN_OWN_BUS)) cancelQueued(m);
     if (v.shutdown) piano_charge_shutdown(&cfg, &in, &st, &plan);
     else piano_charge_decide(&cfg, &in, &st, &plan);

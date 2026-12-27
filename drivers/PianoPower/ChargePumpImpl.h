@@ -51,16 +51,27 @@ inline bool Sc8541::writeChecked(I2cBus &bus, uint8_t reg, uint8_t mask, uint8_t
   uint8_t old = 0, back = 0;
   if (!readReg(bus, reg, &old)) return false;
   // sim (fork B): the bits outside mask come from the register; two agreeing reads first, so a read corrupted on the wire is never
-  // written back into another field (a flipped bit 3 of CTRL2 is EN_BYPASS)
+  // written back into another field (a flipped bit 3 of CTRL2 is EN_BYPASS). Retry once on transient bit-bang I2C noise.
   if (mask != 0xff) {
     uint8_t again = 0;
     if (!readReg(bus, reg, &again)) return false;
-    if (again != old) {fail(PIANO_CP_FAULT_READBACK); return false;}
+    if (again != old) {
+      if (!readReg(bus, reg, &old) || !readReg(bus, reg, &again)) return false;
+      if (again != old) {failReg_ = reg; failExp_ = old; failGot_ = again; fail(PIANO_CP_FAULT_READBACK); return false;}
+    }
   }
   const uint8_t next = uint8_t((old & ~mask) | value);
   if (bus.writeRegisterByte(PIANO_CP_ADDRESS, reg, next) != I2cResult::ok) {busError(); return false;}
   if (!readReg(bus, reg, &back)) return false;
-  if ((back & mask) != value) {fail(PIANO_CP_FAULT_READBACK); return false;}
+  if ((back & mask) != value) {
+    uint8_t back2 = 0;
+    if (!readReg(bus, reg, &back2)) return false;
+    if ((back2 & mask) != value) {
+      failReg_ = reg; failExp_ = value; failGot_ = back2;
+      fail(PIANO_CP_FAULT_READBACK);
+      return false;
+    }
+  }
   return true;
 }
 
@@ -101,7 +112,7 @@ inline bool Sc8541::readAdc(I2cBus &bus, piano_cp_adc *adc)
   uint8_t raw[2 * PIANO_CP_ADC_CHANNELS];
   bool plausible = false;
   for (unsigned attempt = 0; attempt < 2; ++attempt) {
-    if (bus.readBlock(PIANO_CP_ADDRESS, PIANO_CP_REG_ADC_BASE, raw, sizeof raw) != I2cResult::ok) {busError(); return false;}
+    if (bus.readBlock(PIANO_CP_ADDRESS, PIANO_CP_REG_ADC_BASE, raw, sizeof raw) != I2cResult::ok) continue;
     plausible = true;
     for (unsigned c = 0; c < PIANO_CP_ADC_CHANNELS; ++c) {
       const uint32_t r = uint32_t(raw[2 * c]) << 8 | raw[2 * c + 1];

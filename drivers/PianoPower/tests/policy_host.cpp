@@ -2559,6 +2559,37 @@ static void testT14NotifyCycle()
     cp.running = 1; cp.t_warm_c = 54; CHECK(piano_charge_cp_ibat_ma(&cp, &cpSt) == 12000);
     cp.t_warm_c = 55; CHECK(piano_charge_cp_ibat_ma(&cp, &cpSt) == 0);
   }
+  {   // Parallel PMIH0108 buck assist during MiPPS CC (thermal_high=1, SAFE_CP_OFF clear):
+      // allows buck ICL/FCC up to 2200/4400 mA with ZERO voltage writes, and drops to 500/500 if charger >= 75 C or cleared.
+    PianoChargeConfig c;
+    piano_charge_config_default(&c);
+    c.strict_contract = 1; c.hv = 2; c.hv_caps = 1; c.thermal_high = 1;
+    CHECK(piano_charge_write_allowed(&c, PIANO_CHG_FCC, 4400, 4));
+    CHECK(!piano_charge_write_allowed(&c, PIANO_CHG_FCC, 4600, 4));
+    PianoChargeState st;
+    piano_charge_init(&st);
+    PianoChargeInput in{};
+    in.now_ms = 60000; in.generation = 1;
+    in.valid = PIANO_CHG_IN_BUS | PIANO_CHG_IN_TYPE | PIANO_CHG_IN_ICL | PIANO_CHG_IN_ENABLE | PIANO_CHG_IN_FV |
+               PIANO_CHG_IN_VERIFY | PIANO_CHG_IN_GAUGES | PIANO_CHG_IN_CONN1 | PIANO_CHG_IN_CONN2 | PIANO_CHG_IN_CHGR |
+               PIANO_CHG_IN_CONTRACT | PIANO_CHG_IN_SOURCE;
+    in.bus_mv = 9000; in.type = PIANO_CHG_T_PPS; in.icl_ma = 500; in.enable = 1; in.fv_raw = 5200;
+    in.soc_max_pct = 50; in.soc_min_pct = 50; in.vbat_max_mv = 4000; in.t_warm_dc = 320; in.t_cool_dc = 300;
+    in.gauge_ms = 60000; in.t_conn1_dc = 320; in.t_conn2_dc = 330; in.t_chgr_dc = 450;
+    in.contract_generation = 2; in.contract_link_generation = 1; in.contract_protocol = 2;
+    in.contract_mv = 9000; in.contract_ma = 6000; in.pps9_ma = 6000;
+    in.safety = PIANO_CHG_SAFE_BOARD | PIANO_CHG_SAFE_LPD_DRY | PIANO_CHG_SAFE_DTPT;  // SAFE_CP_OFF clear!
+    in.cp_buck_icl_ma = 2200; in.cp_buck_fcc_ma = 4400;
+    PianoChargePlan pl{};
+    piano_charge_decide(&c, &in, &st, &pl);
+    CHECK(pl.icl_ma == 2200 && pl.fcc_ma == 4400);
+    for (unsigned i = 0; i < pl.writes; ++i)
+      CHECK(pl.write[i].property != PIANO_CHG_PPS && pl.write[i].property != PIANO_CHG_PD_FIXED);
+    // Charger thermistor reaching 75 C immediately drops parallel buck back to <= 500 mA.
+    in.now_ms = 61000; in.gauge_ms = 61000; in.t_chgr_dc = 750;
+    piano_charge_decide(&c, &in, &st, &pl);
+    CHECK(pl.icl_ma <= 500 && pl.fcc_ma <= 500);
+  }
   {   // Opt-in bypass_hv=1 (piano-power-bypass-hv=1): 80% health hold keeps 9 V PD/PPS active while charging stays off.
     StrictSim s; daily(s); s.cfg.hv = 2; s.type = 11; s.pps9 = 2500;
     s.boardValid = PIANO_CHG_IN_CONN1 | PIANO_CHG_IN_CONN2 | PIANO_CHG_IN_CHGR; s.chgrDc = 400;

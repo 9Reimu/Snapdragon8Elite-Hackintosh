@@ -129,6 +129,8 @@ typedef struct {
     uint64_t contract_ok_ms;         /* the last call with a validated PPS contract (PPS sessions) */
     uint8_t session_src_kind;        /* latched at IDLE -> BUCK_HOLD so transient UCSI refresh gaps never flip PPS into QC */
     uint32_t session_apdo_min_mv, session_apdo_max_mv, session_apdo_ma;
+    uint32_t buck_icl_ma;            /* parallel PMIH0108 buck ICL ramp during MiPPS CC (500 mA barrier otherwise) */
+    uint64_t buck_step_ms;
 } PianoCpState;
 
 typedef struct {

@@ -1113,7 +1113,8 @@ void PianoPower::publishCharge(uint64_t now, const piano_board_temps *board)
   n("MiPPSBindLink", gMippsStartLink);
   n("MiPPSFixedSeen", gMippsPdos.link == fMca.links && gMippsPdos.attach != 0);
   n("MiPPSCompactPPS", gMippsPdos.bound && gMippsPdos.link == fMca.links);
-  n("MiPPSState", gMipps.state); n("MiPPSError", uint32_t(gMipps.error)); n("MiPPSVerified", gMipps.verified);
+  const bool mippsCurrent = gMippsWasAttached && gMippsAttachSeq != 0 && gMippsAttachSeq == gMippsTriedSeq;
+  n("MiPPSState", mippsCurrent ? gMipps.state : 0u); n("MiPPSError", mippsCurrent ? uint32_t(gMipps.error) : 0u); n("MiPPSVerified", (mippsCurrent && gMipps.verified) ? 1u : 0u);
   n("MiPPSDiscovered", gMipps.discovered); n("MiPPSLastCmd", gMipps.last_cmd); n("MiPPSActive", gMippsActive);
   n("MiPPSAttachSeq", gMippsAttachSeq); n("MiPPSTriedSeq", gMippsTriedSeq);
   // the last finished authentication (serviceMipps): kept until the next one ends
@@ -1136,6 +1137,7 @@ void PianoPower::publishCharge(uint64_t now, const piano_board_temps *board)
   n("CPControl", fCpCtrl);
   if (const pianopower::Sc8541 *cp = gCpHook) {
     n("CPPresent", cp->present()); n("CPArmed", cp->arm.armed()); n("CPSwitching", cp->switching()); n("CPLost", cp->lost());
+    n("CPFailReg", cp->failReg()); n("CPFailExp", cp->failExp()); n("CPFailGot", cp->failGot());
     n("CPFaults", gCpFaults); n("CPBusOCP", cp->busOcpMa());
     n("CPKickAgeMs", cp->lastKickMs() && now >= cp->lastKickMs() ? now - cp->lastKickMs() : ~0u);
     if (gCpSess) {
@@ -1151,6 +1153,8 @@ void PianoPower::publishCharge(uint64_t now, const piano_board_temps *board)
       n("CPReqMA", gCpSess->st.req_ma);
       n("CPTargetIbat", gCpSess->st.ibat_target_ma);
       n("CPTargetIbus", gCpSess->st.ibus_target_ma);
+      n("CPBuckICL", gCpSess->plan.owns_volt ? gCpSess->plan.out.buck_icl_ma : 0u);
+      n("CPBuckFCC", gCpSess->plan.owns_volt ? gCpSess->plan.out.buck_fcc_ma : 0u);
       n("CPVbusMV", (a.valid & (1u << PIANO_CP_ADC_VBUS)) && a.vbus_mv > 0 ? uint32_t(a.vbus_mv) : 0u);
       n("CPIbusMA", (a.valid & (1u << PIANO_CP_ADC_IBUS)) && a.ibus_ma > 0 ? uint32_t(a.ibus_ma) : 0u);
       n("CPIbatMA", (a.valid & (1u << PIANO_CP_ADC_IBAT)) && a.ibat_ma > 0 ? uint32_t(a.ibat_ma) : 0u);
@@ -1938,9 +1942,10 @@ void PianoPower::serviceCp(uint64_t now)
   fCp.arm.sysctl = __atomic_load_n(&gCpArm, __ATOMIC_ACQUIRE) == 1;
   const bool otgBlocksCp = gOtgDecision.otgActive || __atomic_load_n(&gOtgActive, __ATOMIC_ACQUIRE) != 0;
   const bool mustStop = fCp.switching() && (!fCp.arm.armed() || fHandover || fShutdownSeen || otgBlocksCp);
-  const bool sessionDue = gCpSess && fPolicyOn && fLink.cfg.strict_contract && !fHandoverAcked && now >= gCpSess->nextMs;
+  const bool sleepQuiet = fHandover && fHandoverAcked;
+  const bool sessionDue = gCpSess && fPolicyOn && fLink.cfg.strict_contract && !sleepQuiet && now >= gCpSess->nextMs;
   if (!mustStop && !fCp.kickDue(now) && !fCp.guardDue(now) && !sessionDue) return;
-  if (fHandoverAcked && !mustStop) return;   // the gauges' I2C idle while asleep (docs/power.md 4)
+  if (sleepQuiet && !mustStop) return;   // the gauges' I2C idle while asleep (docs/power.md 4)
   GaugeBus &b = gBuses[0];
   takePin(b.scl); takePin(b.sda); IODelay(20);
   const I2cIo io = {&b, busSda, busScl, busReadSda, busReadScl, busDelay};
@@ -2232,11 +2237,24 @@ void PianoPower::runCpSession(uint64_t now, I2cBus &bus)
   if (retryPending) { S.drv.mipps_done = 0; S.drv.mipps_verified = 0; }
   y.mipps_cleanup_pending = (gMippsActive && piano_mipps_cleanup_pending(&gMipps)) || retryPending;
   const uint8_t was = S.st.state;
+  const uint32_t prevBuckIcl = S.plan.owns_volt ? S.plan.out.buck_icl_ma : 0u;
+  const uint32_t prevBuckFcc = S.plan.owns_volt ? S.plan.out.buck_fcc_ma : 0u;
   // charge/mipps2 ladder: an idle armed pump that would start from this confirmed 5 V goes before the buck's 9 V (Ubuntu's order)
   gCpFirst = gOtgDecision.allowCpSession && !dpMuxHolds &&
              fLink.st.ladder == PIANO_CHG_LAD_5V_READY && piano_cp_may_start(&S.cfg, &y, &S.drv, &S.st);
   piano_cp_decide(&S.cfg, &y, &S.drv, &S.st, &S.plan);
   const PianoCpPlan &p = S.plan;
+  const uint32_t curBuckIcl = p.owns_volt ? p.out.buck_icl_ma : 0u;
+  const uint32_t curBuckFcc = p.owns_volt ? p.out.buck_fcc_ma : 0u;
+  if (curBuckIcl != prevBuckIcl || curBuckFcc != prevBuckFcc) {
+    fLink.requestDecision();
+    if (S.st.state == PIANO_CPS_CC && (curBuckIcl > 500u || prevBuckIcl > 500u)) {
+      note("cp session: parallel buck share %u/%u -> %u/%u mA (cp ibus %d mA, target %u/%u mA)",
+           prevBuckIcl, prevBuckFcc, curBuckIcl, curBuckFcc,
+           (S.drv.adc.valid & (1u << PIANO_CP_ADC_IBUS)) ? S.drv.adc.ibus_ma : -1,
+           p.ibus_target_ma, p.ibat_target_ma);
+    }
+  }
   switch (p.out.action) {
   case PIANO_CP_ACT_START: {
     bool startAllowed = gOtgDecision.allowCpSession;
@@ -2846,6 +2864,10 @@ void PianoPower::pumpMca(uint64_t now)
   uint8_t out[PIANO_CONTRACT_REQUEST_MAX];
   if (fPolicyOn && gArgs.ucsi) {
     if (now >= fContractRefresh) {piano_contract_refresh(&fContract); fContractRefresh = now + 5000;}
+    else if (gCpSess && gCpSess->plan.owns_volt && !fContract.valid && !fContract.quarantined &&
+             fContract.stage == PianoContractIdle && !fContract.wanted) {
+      piano_contract_refresh(&fContract);
+    }
     const uint32_t n = piano_contract_next(&fContract, now, out);
     if (n && piano_adsp_send(fChannel, out, n)) { fContract.timeout_layer = 1; piano_contract_timeout(&fContract, now); }
     // A bounded first-init trace distinguishes a silent transport from an
@@ -3057,6 +3079,9 @@ void PianoPower::serviceMca(uint64_t now)
       if ((cv && !fContract.valid) || cg != fContract.generation || cr < 0) {
         fLink.cancelQueued(fMca, cpOwns);
         fLink.requestDecision();
+      }
+      if (cr < 0 && fContract.last_error == PIANO_CONTRACT_CHANGED && !fContract.quarantined) {
+        piano_contract_refresh(&fContract);
       }
       if (cr == 2 || cr < 0) fLink.requestDecision();
       if (cr == 2 && fContract.pdo_fallback) logFirmwareContract();
@@ -3514,6 +3539,7 @@ void PianoPower::stepPolicy(uint64_t now)
          fLink.cfg.limit ? ", charging stopped for the sleep below the limit" : "");
   } else if (!sleepAsk && fHandover) {
     fHandover = false;
+    fHandoverAcked = false;
     note("policy: awake again (wake %u)", __atomic_load_n(&fWakes, __ATOMIC_ACQUIRE));
   }
   if (downAsk && !fShutdownSeen) {
@@ -3589,14 +3615,19 @@ void PianoPower::stepPolicy(uint64_t now)
     const uint16_t savedIclCap = fLink.cfg.icl_cap_ma, savedRpCap = fLink.cfg.rp_cap_ma;
     const uint16_t savedFccCap = fLink.cfg.fcc_cap_ma;
     const bool cpBarrier = gCpSess && (gCpSess->plan.owns_volt || gCpSess->st.state == PIANO_CPS_BUCK_HOLD);
+    const bool cpParallel = gCpSess && gCpSess->st.state == PIANO_CPS_CC && gCpSess->plan.owns_volt &&
+                            gCpSess->plan.out.buck_icl_ma > 500u && gCpSess->plan.out.buck_fcc_ma > 500u &&
+                            !fHandover && !fShutdownSeen;
+    v.cpBuckIclMa = cpParallel ? uint16_t(gCpSess->plan.out.buck_icl_ma) : 0u;
+    v.cpBuckFccMa = cpParallel ? uint16_t(gCpSess->plan.out.buck_fcc_ma) : 0u;
     if (gHvWatchdog.hv_session_fault) {
       fLink.st.hv = PIANO_CHG_HV_BLOCKED;
       if (!fLink.cfg.icl_cap_ma || fLink.cfg.icl_cap_ma > 1500u) fLink.cfg.icl_cap_ma = 1500u;
       if (!fLink.cfg.rp_cap_ma || fLink.cfg.rp_cap_ma > 1500u) fLink.cfg.rp_cap_ma = 1500u;
     }
     if (cpBarrier) {
-      fLink.cfg.icl_cap_ma = 500u;
-      fLink.cfg.fcc_cap_ma = 500u;
+      fLink.cfg.icl_cap_ma = cpParallel ? uint16_t(gCpSess->plan.out.buck_icl_ma) : 500u;
+      fLink.cfg.fcc_cap_ma = cpParallel ? uint16_t(gCpSess->plan.out.buck_fcc_ma) : 500u;
     }
     const uint32_t prevHv = fLink.st.hv, prevWant = fLink.st.volt_want_value;
     const uint64_t prevAsk = fLink.st.hv_asked_ms;

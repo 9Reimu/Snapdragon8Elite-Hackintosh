@@ -56,6 +56,14 @@ static int32_t dc_ceil(int32_t dc) {return dc >= 0 ? (dc + 9) / 10 : -(-dc / 10)
 #define BUSOCP_MIPPS_MARGIN_MA 1750u
 #define BUSOCP_STEP_MA 250u        /* reprogram when the wanted value moves by at least one register step */
 #define START_HYS_MV 13            /* start below the limit by this (the curve's own start hysteresis) */
+/* Parallel PMIH0108 main-buck assist during MiPPS-verified CC (thermal_high=1): SC8541 stays strictly within its 8 A / 3.8 A
+ * hardware stage rating while PMIH0108 supplies the remaining APDO current up to the 6 A MiPPS envelope. */
+#define PARALLEL_BUCK_START_IBUS_MA 2800
+#define PARALLEL_BUCK_KEEP_IBUS_MA  2000
+#define PARALLEL_BUCK_STEP_MA       500u
+#define PARALLEL_BUCK_STEP_MS       2000u
+#define PARALLEL_BUCK_ICL_MAX_MA    2200u
+#define PARALLEL_BUCK_FCC_MAX_MA    4500u
 
 /* the session's voltage limit (CV): the firmware's 4400 mV float less 13 mV, the stock normal table's 4473 with the float option, or
  * the FFC table's 4540 (only with the float option, which the 80/75 health limit never sets) */
@@ -120,7 +128,7 @@ static uint32_t source_budget(const struct piano_cp_in *d)
     return umin(d->source_budget_ma ? d->source_budget_ma : PIANO_CP_BUDGET_VERIFIED_MA, PIANO_CP_BUDGET_VERIFIED_MA);
 }
 
-static uint32_t ibus_budget_for(const PianoCpSys *sys, const struct piano_cp_in *drv, const PianoCpState *s, uint32_t mv)
+static uint32_t total_ibus_budget_for(const PianoCpSys *sys, const struct piano_cp_in *drv, const PianoCpState *s, uint32_t mv)
 {
     const uint8_t kind = eff_src_kind(sys, s);
     uint32_t ma;
@@ -128,6 +136,12 @@ static uint32_t ibus_budget_for(const PianoCpSys *sys, const struct piano_cp_in 
     else if (qc_kind(kind)) ma = qc_ibat_ma(kind) / 2u;
     else return 0;
     ma = umin(ma, PIANO_CPS_POWER_MW * 1000u / umax(mv, PIANO_CPS_REQ_MIN_MV));
+    return ma / 50u * 50u;
+}
+
+static uint32_t ibus_budget_for(const PianoCpSys *sys, const struct piano_cp_in *drv, const PianoCpState *s, uint32_t mv)
+{
+    uint32_t ma = total_ibus_budget_for(sys, drv, s, mv);
     ma = umin(ma, PIANO_CPS_STAGE_IBUS_MA);
     return ma / 50u * 50u;
 }
@@ -142,6 +156,7 @@ uint32_t piano_cp_ibat_target(const PianoCpConfig *c, const PianoCpSys *sys, con
 {
     if (!sys->gauges_valid || !sys->cells_valid) return 0;
     const uint8_t kind = eff_src_kind(sys, s);
+    const int parallel_ok = c->thermal_high && drv->mipps_verified && kind == PIANO_CPS_SRC_PPS;
     PianoChargeCpInput ci;
     zero(&ci, sizeof ci);
     ci.now_ms = sys->now_ms;
@@ -156,13 +171,13 @@ uint32_t piano_cp_ibat_target(const PianoCpConfig *c, const PianoCpSys *sys, con
     ci.t_warm_c = dc_ceil(sys->t_warm_dc);
     ci.soc_max_pct = sys->soc_pct;
     ci.cell_ma_max = iabs(sys->ibat_a_ma) > iabs(sys->ibat_b_ma) ? sys->ibat_a_ma : sys->ibat_b_ma;
-    ci.apdo_ma = ibus_budget_for(sys, drv, s, vbus_mv);
+    ci.apdo_ma = parallel_ok ? total_ibus_budget_for(sys, drv, s, vbus_mv) : ibus_budget_for(sys, drv, s, vbus_mv);
     ci.vbus_mv = vbus_mv;
     ci.thermal_high = c->thermal_high;
     uint32_t ma = piano_charge_cp_ibat_ma(&ci, &s->curve);
     if (qc_kind(kind)) ma = umin(ma, qc_ibat_ma(kind));
     ma = umin(ma, PIANO_CPS_IBAT_MAX_MA);
-    const uint32_t stage_ibus = c->thermal_high ? PIANO_CP_BUDGET_VERIFIED_MA : PIANO_CPS_STAGE_IBUS_MA;
+    const uint32_t stage_ibus = parallel_ok ? PIANO_CP_BUDGET_VERIFIED_MA : PIANO_CPS_STAGE_IBUS_MA;
     ma = umin(ma, 2u * stage_ibus);
     ma = umin(ma, s->derate_ma);
     return ma;
@@ -296,6 +311,7 @@ static void finish(Ctx *x)
     s->session_src_kind = 0; s->session_apdo_min_mv = s->session_apdo_max_mv = s->session_apdo_ma = 0;
     s->start_sent = 0; s->busocp_set = 0; s->busocp_ma = 0; s->tries = 0; s->start_tries = 0; s->ocp_strikes = 0;
     s->ibat_target_ma = s->ibus_target_ma = 0;
+    s->buck_icl_ma = 0; s->buck_step_ms = 0;
     s->derate_ma = PIANO_CPS_IBAT_MAX_MA;
     if (s->exit_reason == PIANO_CPS_EXIT_LOST || s->exit_reason == PIANO_CPS_EXIT_STUCK || s->faults_this_attach >= latch) {
         set_state(x, PIANO_CPS_LATCHED);
@@ -390,7 +406,8 @@ static int may_start(Ctx *x)
     const unsigned entry = umin(y->soc_entry_max ? y->soc_entry_max : (c->soc_entry_max ? c->soc_entry_max : PIANO_CPS_SOC_ENTRY),
                                 PIANO_CPS_SOC_ENTRY);
     if (y->soc_pct < 0 || (unsigned)y->soc_pct >= entry) return 0;
-    if (y->vbat_min_mv < PIANO_CPS_VBAT_MIN_MV || y->vbat_max_mv <= 0 ||
+    const int32_t vbat_min_start = c->thermal_high ? 3600 : PIANO_CPS_VBAT_MIN_MV;
+    if (y->vbat_min_mv < vbat_min_start || y->vbat_max_mv <= 0 ||
         y->vbat_max_mv >= PIANO_CPS_VBAT_START_MAX_MV - START_HYS_MV || y->vbat_max_mv >= cv_mv(c) - CV_ENTER_MV)
         return 0;
     const int32_t tbat_start_max = c->thermal_high ? 53 : PIANO_CPS_TBAT_START_MAX;
@@ -570,6 +587,7 @@ void piano_cp_decide(const PianoCpConfig *c, const PianoCpSys *sys, const struct
             set_state(&x, PIANO_CPS_BUCK_HOLD);
             s->errors = 0; s->tries = 0; s->start_tries = 0; s->ocp_strikes = 0; s->start_sent = 0;
             s->req_word = 0; s->req_mv = 0; s->qc_pulses_want = 0; s->exit_reason = 0; s->exit_faults = 0;
+            s->buck_icl_ma = 0; s->buck_step_ms = 0;
             s->derate_ma = PIANO_CPS_IBAT_MAX_MA;
             s->session_src_kind = sys->src_kind;
             s->session_apdo_min_mv = sys->apdo_min_mv;
@@ -717,6 +735,40 @@ void piano_cp_decide(const PianoCpConfig *c, const PianoCpSys *sys, const struct
         p->out.req_valid |= PIANO_CP_REQ_BUCK;
         p->out.buck_icl_ma = 500u;
         p->out.buck_fcc_ma = 500u;
+        const int parallel_ready =
+            s->state == PIANO_CPS_CC && c->thermal_high && drv->mipps_verified &&
+            eff_src_kind(sys, s) == PIANO_CPS_SRC_PPS &&
+            s->derate_ma >= PIANO_CPS_IBAT_MAX_MA &&
+            s->ibus_target_ma > 0 && s->ibat_target_ma > 2u * s->ibus_target_ma + 500u &&
+            adc_has(drv, PIANO_CP_ADC_TDIE) && dc_ceil(drv->adc.tdie_dc) < PIANO_CPS_TDIE_RELEASE &&
+            adc_has(drv, PIANO_CP_ADC_IBUS) &&
+            (drv->adc.ibus_ma >= PARALLEL_BUCK_START_IBUS_MA ||
+             (s->buck_icl_ma > 500u && drv->adc.ibus_ma >= PARALLEL_BUCK_KEEP_IBUS_MA));
+        if (parallel_ready) {
+            const uint32_t total_ibus = total_ibus_budget_for(sys, drv, s, s->req_mv ? s->req_mv : PIANO_CPS_REQ_MIN_MV);
+            const uint32_t rem_ibus = total_ibus > s->ibus_target_ma ? total_ibus - s->ibus_target_ma : 0u;
+            const uint32_t rem_ibat = s->ibat_target_ma > 2u * s->ibus_target_ma ? s->ibat_target_ma - 2u * s->ibus_target_ma : 0u;
+            uint32_t want_icl = umin(rem_ibus, PARALLEL_BUCK_ICL_MAX_MA) / 50u * 50u;
+            if (want_icl < 500u) want_icl = 500u;
+            if (!s->buck_icl_ma) {s->buck_icl_ma = 500u; s->buck_step_ms = now;}
+            if (want_icl > s->buck_icl_ma) {
+                if (now >= s->buck_step_ms + PARALLEL_BUCK_STEP_MS) {
+                    s->buck_icl_ma = umin(s->buck_icl_ma + PARALLEL_BUCK_STEP_MA, want_icl);
+                    s->buck_step_ms = now;
+                }
+            } else if (want_icl < s->buck_icl_ma) {
+                s->buck_icl_ma = want_icl;
+                s->buck_step_ms = now;
+            }
+            p->out.buck_icl_ma = s->buck_icl_ma;
+            if (s->buck_icl_ma > 500u) {
+                const uint32_t want_fcc = umin(rem_ibat, umin(2u * s->buck_icl_ma, PARALLEL_BUCK_FCC_MAX_MA)) / 50u * 50u;
+                p->out.buck_fcc_ma = umax(500u, want_fcc);
+            }
+        } else {
+            s->buck_icl_ma = 500u;
+            s->buck_step_ms = now;
+        }
     }
     if (!p->ibat_target_ma) {p->ibat_target_ma = s->ibat_target_ma; p->ibus_target_ma = s->ibus_target_ma;}
     p->exit_reason = s->exit_reason;

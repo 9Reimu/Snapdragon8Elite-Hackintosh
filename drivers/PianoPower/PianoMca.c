@@ -221,7 +221,10 @@ int piano_mca_write_allowed_for(const PianoMca *m, uint32_t property, uint32_t v
     case PIANO_MCA_QC_PULSE: return bytes == 4 && gCpQc && (value == 0x20u || value == 0x10u);
     case PIANO_MCA_INPUT_SUSPEND: return 0;   /* the built-in policy's opt-in only */
     case PIANO_MCA_FCC:
-        if (m->fcc_fast) return bytes == 4 && value >= 100 && value <= PIANO_MCA_FCC_FAST;
+        if (m->fcc_fast) {
+            const uint32_t fcc_max = (gCpPps && m->cp_parallel_fcc) ? PIANO_MCA_FCC_CP_PARALLEL : PIANO_MCA_FCC_FAST;
+            return bytes == 4 && value >= 100 && value <= fcc_max;
+        }
         return piano_mca_write_allowed(property, value, bytes);
     case PIANO_MCA_TERM_VOLT:
         return bytes == 4 &&
@@ -515,6 +518,11 @@ void piano_mca_allow_fast(PianoMca *m, int fcc_fast, int fv_hot)
 {
     m->fcc_fast = (uint8_t)(m->policy && m->external && fcc_fast);
     m->fv_hot = (uint8_t)(m->policy && m->external && fv_hot);
+}
+
+void piano_mca_allow_cp_parallel(PianoMca *m, int allow)
+{
+    m->cp_parallel_fcc = (uint8_t)(m->policy && m->external && allow);
 }
 
 void piano_mca_allow_fv_full(PianoMca *m, int allow)

@@ -79,6 +79,7 @@ enum {
 #define PIANO_CHG_FCC_DEFAULT 500u    /* the fallback charge current; put back on detach */
 #define PIANO_CHG_ICL_ABS_MAX 2500u   /* stock in_pps at 9 V: no configuration goes above */
 #define PIANO_CHG_FCC_ABS_MAX 3500u   /* stock chg_pps */
+#define PIANO_CHG_FCC_CP_PARALLEL 4500u /* parallel PMIH0108 buck assist during MiPPS CC (thermal_high=1) */
 #define PIANO_CHG_RP_ABS_MAX 3000u    /* the Type-C current's 3.0 A at 5 V: no stepped Rp limit goes above (cfg.rp_cap_ma) */
 #define PIANO_CHG_RAMP_RETRY_MS 60000u /* a failed step's ceiling expires; the ordinary held-step/VBUS/demand guards still apply */
 #define PIANO_CHG_ICL_CAP 1600u       /* the default ceilings: what PianoMca's allowlist takes today (docs §7, stage A) */
@@ -219,6 +220,7 @@ typedef struct {
     uint8_t rdo_object;           /* PIANO_CHG_IN_PD_UNMAPPED: the RDO's object position (1-7) */
     uint32_t safety;              /* SAFE_*: valid and safe, not absence of a driver */
     uint32_t faults;              /* nonzero confirmed prohibited state (wet/ISC/SOA), not missing data */
+    uint16_t cp_buck_icl_ma, cp_buck_fcc_ma; /* parallel buck share requested by ChargePumpSession during MiPPS CC */
 } PianoChargeInput;
 
 /* the write slots */

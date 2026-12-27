@@ -402,9 +402,12 @@ int piano_charge_write_allowed(const PianoChargeConfig *c, uint32_t property, ui
 {
     switch (property) {
     case PIANO_CHG_ENABLE: return bytes == 1 && value <= 1;
-    case PIANO_CHG_FCC:
-        return bytes == 4 && value >= 100 &&
-               value <= (hv_caps(c) ? PIANO_CHG_FCC_ABS_MAX : c->strict_contract ? umin(fcc_cap(c),1500) : fcc_cap(c));
+    case PIANO_CHG_FCC: {
+        const uint32_t fcc_max = (hv_caps(c) && c->thermal_high) ? PIANO_CHG_FCC_CP_PARALLEL
+                                 : hv_caps(c) ? PIANO_CHG_FCC_ABS_MAX
+                                 : c->strict_contract ? umin(fcc_cap(c), 1500) : fcc_cap(c);
+        return bytes == 4 && value >= 100 && value <= fcc_max;
+    }
     case PIANO_CHG_ICL: return bytes == 4 && value >= PIANO_CHG_ICL_DEFAULT && value <= piano_charge_icl_max(c);
     case PIANO_CHG_FV:
         return bytes == 4 && (value == PIANO_CHG_FV_DEFAULT ||
@@ -2255,6 +2258,22 @@ static void decide_inner(const PianoChargeConfig *c, const PianoChargeInput *in,
             (in->safety & live_safety) != live_safety ||
             (is_pd(cls) && (!(in->valid & PIANO_CHG_IN_SOURCE) || !strict_contract(in)) && !(!hv_on && pd_unmapped_5v(in))))
             full = umin(full, s->fcc_set ? umin(s->fcc_set, PIANO_CHG_FCC_DEFAULT) : PIANO_CHG_FCC_DEFAULT);
+    }
+    const uint32_t cp_live_safety = PIANO_CHG_SAFE_BOARD | PIANO_CHG_SAFE_LPD_DRY | PIANO_CHG_SAFE_DTPT;
+    int32_t cp_chgr_c = 0;
+    const int cp_chgr_ok = !s->chgr_hot && (!board_c(in, PIANO_CHG_IN_CHGR, in->t_chgr_dc, &cp_chgr_c) || cp_chgr_c < CHGR_COOL_C);
+    const int cp_parallel = c->strict_contract && c->thermal_high && hv_caps(c) &&
+                            in->cp_buck_icl_ma > 500u && in->cp_buck_fcc_ma > 500u &&
+                            !(in->safety & PIANO_CHG_SAFE_CP_OFF) &&
+                            (in->safety & cp_live_safety) == cp_live_safety &&
+                            charge_ok && !s->sleeping && !s->conn_hot && cp_chgr_ok &&
+                            conn_allows_rp(in, s) && gauge_fresh(in, now) && t.valid &&
+                            t.cool >= 15 && t.warm <= hv_tbat_max_c(c) &&
+                            !in->faults && (in->valid & PIANO_CHG_IN_BUS) && in->bus_mv >= 6500;
+    if (cp_parallel) {
+        icl = board_cap(s, p, umin(in->cp_buck_icl_ma, PIANO_CHG_ICL_ABS_MAX));
+        full = umin(in->cp_buck_fcc_ma, umin(PIANO_CHG_FCC_CP_PARALLEL, 2u * icl));
+        p->icl_why = PIANO_CHG_ICL_9V;
     }
     const uint32_t fcc = fcc_target(c, s, full, &t, now);
     p->icl_ma = icl;
