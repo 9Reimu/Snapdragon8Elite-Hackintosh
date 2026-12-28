@@ -2010,9 +2010,12 @@ void PianoKeyboard::dispatch(const Report &r)
     if (fDisplayState != 0) backlight(fBacklight.input(now), "backlight (a touch after idle)");
     uint8_t out[2][kPointerBytes];
     const unsigned n = fPointer.touch(r.bytes, now, out);
+    bool suppressReport = false;
     if (n > 0 && fDisplayState == 0) {
-      // Gate touchpad display wake on a post-blank grace window (800 ms) plus a click or
-      // deliberate motion (>= 40 counts within 500 ms) so resting palms do not re-wake sleep.
+      suppressReport = true;
+      // Gate touchpad display wake and HID forwarding on a post-blank grace window (800 ms) plus a click
+      // or deliberate motion (>= 40 counts without a > 500 ms gap between packets) so resting palms do not
+      // re-wake sleep or bump IOHIDSystem activity.
       if (now >= fDisplayBlankMs && now - fDisplayBlankMs >= 800) {
         if (fBlankTouchLastMs && now > fBlankTouchLastMs + 500) fBlankTouchTravel = 0;
         fBlankTouchLastMs = now;
@@ -2025,18 +2028,21 @@ void PianoKeyboard::dispatch(const Report &r)
           if (fBlankTouchTravel >= 40u) { wakeNow = true; break; }
         }
         if (wakeNow) {
+          suppressReport = false;
           fBlankTouchTravel = 0;
           notifyDisplayWake("touchpad");
         }
       }
     }
-    for (unsigned i = 0; i < n; ++i) {
-      const IOReturn rc = send(Kind::touchpad, out[i], kPointerBytes);
-      if (fHid[1] && ++fPointerSent <= 3) note("pointer report %u to macOS: %s", fPointerSent, rc ? "handleReport FAILED" : "handleReport ok");
+    if (!suppressReport) {
+      for (unsigned i = 0; i < n; ++i) {
+        const IOReturn rc = send(Kind::touchpad, out[i], kPointerBytes);
+        if (fHid[1] && ++fPointerSent <= 3) note("pointer report %u to macOS: %s", fPointerSent, rc ? "handleReport FAILED" : "handleReport ok");
+      }
     }
     // A three-finger swipe (piano-keyboard-gestures=1): Control + the arrow through the keyboard device.
     const Swipe swipe = fPointer.takeSwipe();
-    if (swipe != Swipe::none) {
+    if (swipe != Swipe::none && fDisplayState != 0 && !suppressReport) {
       uint8_t keys[4][kKeyboardBytes];
       const unsigned k = fKeyFilter.shortcut(swipeUsage(swipe), keys);
       IOReturn rc = kIOReturnSuccess;

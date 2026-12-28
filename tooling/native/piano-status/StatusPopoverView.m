@@ -2046,20 +2046,21 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kPianoSparklin
 
     // Badge: live input wattage + charge path when PianoPower telemetry is present,
     // bypass indicator when held at SOC limit, else adapter description.
+    NSString *rawPath = power.chargePathName[0] != '\0'
+        ? [NSString stringWithUTF8String:power.chargePathName] : @"";
+    NSString *pathStr = [rawPath isEqualToString:@"none"] ? @"" : rawPath;
     if (power.online && power.healthHold) {
         _powerBadgePill.hidden = NO;
         _powerBadgePill.symbolName = @"powerplug.fill";
         _powerBadgePill.pillStyle = PianoPillStyleAccentSubtle;
         _powerBadgePill.text = LPop(@"panel.power.externalSub");
-    } else if (power.online && power.pianoPowerPresent && (power.inputMw > 0 || power.chargePathName[0] != '\0')) {
+    } else if (power.online && power.pianoPowerPresent && (power.inputMw > 0 || pathStr.length > 0)) {
         _powerBadgePill.hidden = NO;
         _powerBadgePill.symbolName = (power.cpSwitching || power.hvPps || power.pdProtocol == 2 || power.mippsVerified)
             ? @"bolt.fill" : @"bolt";
         _powerBadgePill.pillStyle = (power.cpSwitching || power.hvPps || power.pdProtocol == 2)
             ? PianoPillStyleAccentSubtle : PianoPillStyleNeutral;
-        NSString *pathStr = power.chargePathName[0] != '\0'
-            ? [NSString stringWithUTF8String:power.chargePathName] : @"";
-        if (power.inputMw > 0 && pathStr.length && ![pathStr isEqualToString:@"none"]) {
+        if (power.inputMw > 0 && pathStr.length > 0) {
             _powerBadgePill.text = [NSString stringWithFormat:@"%.1f W · %@", (double)power.inputMw / 1000.0, pathStr];
         } else if (power.inputMw > 0) {
             _powerBadgePill.text = [NSString stringWithFormat:@"%.1f W", (double)power.inputMw / 1000.0];
@@ -2088,18 +2089,21 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kPianoSparklin
     [_powerBarView setNeedsDisplay:YES];
 
     double inW = power.inputMw > 0 ? (double)power.inputMw / 1000.0 : 0.0;
-    double battW = power.pianoPowerPresent
+    BOOL hasPianoBatt = power.pianoPowerPresent && (power.batteryMw != 0 || power.pack0Valid || power.pack1Valid);
+    double battW = hasPianoBatt
         ? (double)power.batteryMw / 1000.0
         : ((double)power.voltageMv * (double)power.amperageMa) / 1e6;
-    double sysW = (power.online && inW > 0.0) ? MAX(0.0, inW * 0.90 - battW) : fabs(battW);
+    double eff = power.cpSwitching ? 0.96 : 0.90;
+    double sysW = (power.online && inW > 0.0) ? MAX(0.0, inW * eff - battW) : fabs(battW);
     NSString *battSign = battW > 0.05 ? @"+" : (battW < -0.05 ? @"-" : @"");
 
     NSString *timeStr = nil;
     if (!power.sourceKnown) {
         timeStr = LPop(@"panel.power.unknown");
     } else if (power.online && power.healthHold && power.pianoPowerPresent) {
+        unsigned holdPct = power.chargeLimitStop > 0 ? power.chargeLimitStop : (unsigned)MAX(0, power.percent);
         timeStr = [NSString stringWithFormat:LPop(@"panel.power.sub.bypassLoad"),
-                   power.chargeLimitStop, sysW];
+                   holdPct, sysW];
     } else if (power.online && power.pianoPowerPresent && inW > 0.0) {
         timeStr = [NSString stringWithFormat:LPop(@"panel.power.sub.onlineLoad"),
                    sysW, battSign, fabs(battW)];
@@ -2134,10 +2138,12 @@ static void appendSmoothCurve(CGContextRef ctx, const CGPoint pts[kPianoSparklin
     // Row 2: live VBUS/IBUS + SC8541/MiPPS status when online, else PianoChargerText.
     if (power.online && power.pianoPowerPresent && power.vbusMv >= 4000) {
         if (power.cpSwitching) {
-            _powerKvProtoVal.stringValue = [NSString stringWithFormat:@"CP %.1fV %.2fA · %.0f°C%s",
+            NSString *dieStr = power.cpDieTempC > 0.0
+                ? [NSString stringWithFormat:@" · %.0f°C", power.cpDieTempC] : @"";
+            _powerKvProtoVal.stringValue = [NSString stringWithFormat:@"CP %.1fV %.2fA%@%s",
                 (double)(power.cpVbusMv ? power.cpVbusMv : power.vbusMv) / 1000.0,
                 (double)(power.cpIbusMa ? power.cpIbusMa : power.ibusMa) / 1000.0,
-                power.cpDieTempC,
+                dieStr,
                 power.mippsVerified ? " · MiPPS" : ""];
         } else {
             _powerKvProtoVal.stringValue = [NSString stringWithFormat:@"%.1fV %.2fA · ICL %.1fA%s",

@@ -60,6 +60,7 @@ struct LinkOptions {
 struct MippsPdoBinding {
   uint32_t link = 0, attach = 0;
   bool bound = false;
+  bool relinked = false;
   uint32_t bootstrap = 0;
   uint64_t boundMs = 0;
   // Do not lock in the reduced request just because the first thermal
@@ -95,14 +96,19 @@ struct MippsPdoBinding {
   static bool slot(const uint32_t p[3], uint32_t lo, uint32_t hi) {
     return p[0] == lo && p[1] == hi && p[2] == 3000;
   }
-  static bool compact(const PianoMca &m) {
+  static bool compactShape(const PianoMca &m) {
     return m.abi_guarded && m.abi == PIANO_MCA_ABI_OS4 && m.pdo_fmt == PIANO_MCA_PDO_FMT_12B_TRIPLET &&
            piano_mca_has(&m, McaPdos) && m.pdos == 3 && m.value[McaPdos] == 3 &&
            slot(m.pdo[1], 5000, 5000) && slot(m.pdo[2], 9000, 9000) &&
            (slot(m.pdo[0], 5000, 11000) ||
             (m.pdo[0][0] == 5000 && m.pdo[0][1] == 11000 && m.pdo[0][2] == 5000 &&
              m.pdo_raw_ma[0] == 6100 && m.pdo_raw_ma[1] == 3000 && m.pdo_raw_ma[2] == 3000 &&
-             !m.pdo_tail_nonzero && piano_mca_has(&m, McaPdVerified) && m.value[McaPdVerified] == 1));
+             !m.pdo_tail_nonzero));
+  }
+  static bool compact(const PianoMca &m) {
+    return compactShape(m) &&
+           (slot(m.pdo[0], 5000, 11000) ||
+            (piano_mca_has(&m, McaPdVerified) && m.value[McaPdVerified] == 1));
   }
   static void sparse(const PianoMca &m, uint32_t out[7][3]) {
     for (unsigned i = 0; i < 7; ++i) for (unsigned k = 0; k < 3; ++k)
@@ -112,10 +118,24 @@ struct MippsPdoBinding {
     if (!link || !attach || !newLink) { *this = MippsPdoBinding{}; return; }
     link = newLink;
     bound = false;
+    relinked = true;
     bootstrap = 0;
     boundMs = 0;
     observedNine = false;
     observedFull = false;
+  }
+  bool needsRelinkReset(const PianoMca &m) const {
+    if (!relinked) return false;
+    if (piano_mca_has(&m, McaPdVerified) && m.value[McaPdVerified] != 1) return true;
+    if (piano_mca_has(&m, McaPdState) && m.value[McaPdState] != 2) return true;
+    if (m.abi_guarded && m.abi == PIANO_MCA_ABI_OS4 && m.pdo_fmt == PIANO_MCA_PDO_FMT_12B_TRIPLET &&
+        piano_mca_has(&m, McaPdos) && !compactShape(m))
+      return true;
+    return false;
+  }
+  bool relinkVerified(const PianoMca &m) const {
+    return relinked && piano_mca_has(&m, McaPdVerified) && m.value[McaPdVerified] == 1 &&
+           piano_mca_has(&m, McaPdos) && compact(m);
   }
   void begin(const PianoMca &m, const PianoChargeContract &c, uint32_t seq, uint64_t now) {
     *this = MippsPdoBinding{};

@@ -1393,7 +1393,9 @@ void adspThread(void *, wait_result_t) {
             }
             __atomic_store_n(&gSleepParked, 0u, __ATOMIC_RELEASE);
             serviceSmp2p();
+            watchSoccp();
             serviceGlink();
+            piano_qrtr_poll();
             say("sleep: resumed (slave-kernel %#x, ready %u, glink %u)", gSlave,
                 (gSlave & kReady) ? 1u : 0u, gGlinkStarted ? 1u : 0u);
             continue;

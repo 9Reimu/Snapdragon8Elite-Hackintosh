@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-# Ported from counhopig/xiaomipad-8pro-macos-linux (userland/menubar), remapped
-# to this tree's kernel service surface (PianoThermal TemperaturesDeciC,
+# PianoStatus menu bar telemetry and power panel agent, mapped to this
+# repository's kernel service surface (PianoThermal TemperaturesDeciC,
 # PianoBattery PianoCharge* keys, PianoPower PianoChargerText,
 # machdep.piano_gpu_*/piano-dpu-refresh-hz sysctls).
 # Build PianoStatus (the menu bar telemetry and power panel agent) with the
@@ -44,6 +44,7 @@ else
   done
 fi
 
+rm -rf "$O/PianoStatus.app" "$O/com.unixnu.piano-status.plist"
 mkdir -p "$O/PianoStatus.app/Contents/MacOS" \
          "$O/PianoStatus.app/Contents/Resources"
 DEFINES=(-DPIANO_DEVICE_NAME='"Xiaomi Pad 8 Pro"'
@@ -73,6 +74,7 @@ cp "$P/Info.plist" "$O/PianoStatus.app/Contents/Info.plist"
 cp "$P/AppIcon.icns" "$O/PianoStatus.app/Contents/Resources/AppIcon.icns"
 cp -R "$P/en.lproj" "$P/zh-Hans.lproj" "$O/PianoStatus.app/Contents/Resources/"
 cp "$P/com.unixnu.piano-status.plist" "$O/"
+chmod -R u+w "$O/PianoStatus.app" "$O/com.unixnu.piano-status.plist"
 
 if [ "$UNAME_S" = Darwin ]; then
   codesign -f -s - "$O/PianoStatus.app/Contents/MacOS/PianoStatus"

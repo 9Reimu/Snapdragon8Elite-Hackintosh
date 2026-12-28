@@ -58,6 +58,8 @@
 "panel.hw.kv.ufs" = "Backlight / Data";
 "panel.hw.kv.sys" = "Uptime";
 "panel.hw.uptimeFmt" = "Up %@ · XNU %@";
+"panel.expand.more" = "Show More Details";
+"panel.expand.less" = "Show Less Details";
 
 
 "panel.thermal.withTemp" = "Thermal %@ · Batt %.0f°C";
@@ -113,7 +115,7 @@
 "changelog.releasesPage" = "Releases Page…";
 
 "about.menu" = "About Snapdragon8Elite-Hackintosh";
-"about.author" = "Xiaomi Pad port by counhopig\nBased on work by yzddmr6 and lenzhang";
+"about.author" = "Snapdragon8Elite-Hackintosh community\nBased on upstream work by yzddmr6";
 "about.license" = "License: BSD-2-Clause-Patent";
 "about.project" = "Project: ";
 "about.notices" = "Third-party notices: ";

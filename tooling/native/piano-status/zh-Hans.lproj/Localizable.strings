@@ -58,6 +58,8 @@
 "panel.hw.kv.ufs" = "屏幕 / 存储";
 "panel.hw.kv.sys" = "运行时长";
 "panel.hw.uptimeFmt" = "已运行 %@ · XNU %@";
+"panel.expand.more" = "展开全部详情";
+"panel.expand.less" = "收起详情";
 
 
 "panel.thermal.withTemp" = "温控%@ · 电池 %.0f°C";
@@ -113,7 +115,7 @@
 "changelog.releasesPage" = "发布页…";
 
 "about.menu" = "关于 Snapdragon8Elite-Hackintosh";
-"about.author" = "小米平板移植由 counhopig 完成\n感谢上游作者 yzddmr6 和 lenzhang";
+"about.author" = "Snapdragon8Elite-Hackintosh 开源社区\n感谢上游作者 yzddmr6";
 "about.license" = "许可：BSD-2-Clause-Patent";
 "about.project" = "项目：";
 "about.notices" = "第三方声明：";

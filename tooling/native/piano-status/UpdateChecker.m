@@ -391,8 +391,7 @@ static NSAttributedString *renderMarkdownDocument(NSString *markdown) {
         comp.path = @"/" @PIANO_PROJECT_REPO @"/blob/" @PIANO_BRANCH @"/docs/zh-CN/install.md";
         comp.fragment = @"升级";
     } else {
-        comp.path = @"/" @PIANO_PROJECT_REPO @"/blob/" @PIANO_BRANCH @"/docs/zh-CN/install.md";
-        comp.fragment = @"upgrade";
+        comp.path = @"/" @PIANO_PROJECT_REPO @"/blob/" @PIANO_BRANCH @"/README.en.md";
     }
     if (comp.URL) [[NSWorkspace sharedWorkspace] openURL:comp.URL];
 }
@@ -400,6 +399,10 @@ static NSAttributedString *renderMarkdownDocument(NSString *markdown) {
 - (void)openReleasesPage:(id)sender {
     (void)sender;
     NSURL *url = [NSURL URLWithString:_latestReleaseURL ?: kReleasesWebURL];
+    if (![url.scheme.lowercaseString isEqualToString:@"https"] ||
+        ![url.host.lowercaseString isEqualToString:@"github.com"]) {
+        url = [NSURL URLWithString:kReleasesWebURL];
+    }
     if (url) [[NSWorkspace sharedWorkspace] openURL:url];
 }
 

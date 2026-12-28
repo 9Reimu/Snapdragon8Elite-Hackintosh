@@ -696,7 +696,8 @@ static uint32_t clusterSortKey(const PianoClusterInfo *c) {
         if (chgRef && CFGetTypeID(chgRef) == CFDictionaryGetTypeID()) {
             CFDictionaryRef chg = (CFDictionaryRef)chgRef;
             int64_t val = 0;
-            if (cfReadInt64(chg, CFSTR("VBUS"), &val) && val >= 0) out.vbusMv = (uint32_t)val;
+            BOOL hasVbus = cfReadInt64(chg, CFSTR("VBUS"), &val) && val >= 0;
+            if (hasVbus) out.vbusMv = (uint32_t)val;
             if (cfReadInt64(chg, CFSTR("IBUS"), &val) && val >= 0) out.ibusMa = (uint32_t)val;
             if (cfReadInt64(chg, CFSTR("InputMW"), &val) && val >= 0 && val < 250000) out.inputMw = (uint32_t)val;
             if (cfReadInt64(chg, CFSTR("BatteryMW"), &val)) out.batteryMw = (int32_t)signExtend32IfNeeded(val);
@@ -735,13 +736,13 @@ static uint32_t clusterSortKey(const PianoClusterInfo *c) {
                 CFStringGetCString((CFStringRef)pathRef, out.chargePathName,
                                    sizeof(out.chargePathName), kCFStringEncodingUTF8);
             }
-            if (out.vbusMv >= 4000) {
+            if (hasVbus && out.vbusMv >= 4000) {
                 out.sourceKnown = YES;
                 out.online = YES;
                 if (out.inputMw == 0 && out.ibusMa > 0) {
                     out.inputMw = (uint32_t)((uint64_t)out.vbusMv * out.ibusMa / 1000ULL);
                 }
-            } else {
+            } else if (hasVbus) {
                 // Never show stale MiPPS / PPS / PD protocol badges after unplugging the charger.
                 out.mippsVerified = NO;
                 out.mippsActive = NO;
@@ -751,6 +752,11 @@ static uint32_t clusterSortKey(const PianoClusterInfo *c) {
                 out.hvPps = NO;
                 out.hvQc = NO;
                 out.cpSwitching = NO;
+                out.chargePathName[0] = '\0';
+                out.inputMw = 0;
+                out.healthHold = NO;
+                out.online = NO;
+                out.charging = NO;
             }
         }
         if (chgRef) CFRelease(chgRef);

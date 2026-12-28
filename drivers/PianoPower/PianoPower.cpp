@@ -2811,6 +2811,26 @@ void PianoPower::logMcaEvents()
 void PianoPower::offerFirmwarePdos()
 {
   const PianoMca &m = fMca;
+  if (gMippsPdos.relinked && gMippsPdos.link == m.links && gMippsPdos.attach == gMippsAttachSeq) {
+    if (gMippsPdos.needsRelinkReset(m)) {
+      note("MiPPS: post-wake check detected mid-sleep replug/charger swap (verified=%u valid=%u pdos=%u): resetting binding",
+           piano_mca_has(&m, McaPdVerified) ? uint32_t(m.value[McaPdVerified]) : 0u,
+           piano_mca_has(&m, McaPdVerified) ? 1u : 0u,
+           piano_mca_has(&m, McaPdos) ? unsigned(m.pdos) : 0u);
+      gMippsAttachSeq++;
+      gMippsTriedSeq = 0;
+      gMippsAttempts = 0;
+      gMippsRetryAtMs = 0;
+      gMipps = PianoMipps{};
+      gMippsPdos = MippsPdoBinding{};
+      gMippsStartLink = 0;
+      gMippsBindStage = 0;
+    } else if (gMippsPdos.relinkVerified(m)) {
+      gMippsPdos.relinked = false;
+    } else {
+      return;
+    }
+  }
   const bool ready = piano_mca_has(&m, McaPdos) && piano_mca_has(&m, McaPdState) && m.value[McaPdState] == 2 && m.pdos;
   const uint32_t rejects = fContract.offer_rejects, withdrawals = fContract.offer_withdrawals;
   const bool verified = !gMippsActive && gMippsWasAttached && gMippsAttachSeq == gMippsTriedSeq &&

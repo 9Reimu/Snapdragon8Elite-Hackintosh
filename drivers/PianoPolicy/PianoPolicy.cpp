@@ -526,9 +526,19 @@ IOReturn PianoPolicy::rootInterest(void *target, void *, UInt32 type, IOService 
     return kIOReturnSuccess;
   }
   if (type == kIOMessageSystemWillSleep) {
-    uint64_t expected = 0;
     const uint64_t now = nowMs();
-    __atomic_compare_exchange_n(&self->fSleepEnterMs, &expected, now ? now : 1u, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+    const uint64_t stamp = now ? now : 1u;
+    const uint64_t wakeAsked = __atomic_load_n(&self->fWakeAskedMs, __ATOMIC_ACQUIRE);
+    if (wakeAsked == 0 || now < wakeAsked || now - wakeAsked > 5000) {
+      __atomic_store_n(&self->fCancelWakePending, 0u, __ATOMIC_RELEASE);
+    }
+    const uint64_t asked = __atomic_load_n(&self->fSleepAskedMs, __ATOMIC_ACQUIRE);
+    if (asked == 0 || now < asked || now - asked > 5000) {
+      __atomic_store_n(&self->fSleepEnterMs, stamp, __ATOMIC_RELEASE);
+    } else {
+      uint64_t expected = 0;
+      __atomic_compare_exchange_n(&self->fSleepEnterMs, &expected, stamp, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+    }
     return kIOReturnSuccess;
   }
   if (type == kIOMessageSystemWillNotSleep) {
@@ -683,8 +693,7 @@ void PianoPolicy::perform(const Actions &a, const Inputs &in, bool fromThread)
         if (fConfig.act && x.value == kSleepNow) {
           const uint64_t now = nowMs();
           __atomic_store_n(&fSleepAskedMs, now, __ATOMIC_RELEASE);
-          uint64_t expected = 0;
-          __atomic_compare_exchange_n(&fSleepEnterMs, &expected, now ? now : 1u, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+          __atomic_store_n(&fSleepEnterMs, now ? now : 1u, __ATOMIC_RELEASE);
           __atomic_store_n(&fCancelWakePending, 0u, __ATOMIC_RELEASE);
         }
         if (fConfig.act && root) root->receivePowerNotification(x.value);
@@ -703,6 +712,7 @@ void PianoPolicy::perform(const Actions &a, const Inputs &in, bool fromThread)
                 "piano-sleep-cancel", false, const_cast<char *>("PianoPolicy"),
                 const_cast<char *>(x.why), nullptr, nullptr);
             if (cr == kIOReturnSuccess) {
+              __atomic_store_n(&fSleepEnterMs, 0u, __ATOMIC_RELEASE);
               __atomic_store_n(&fCancelWakePending, 1u, __ATOMIC_RELEASE);
               note("root domain: cancelled in-flight sleep/darkwake on user wake (%s)", x.why);
             }

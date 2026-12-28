@@ -978,11 +978,75 @@ static void compactOs4Pps(bool cool, bool high = false) {
   CHECK(!b.contract.valid && !b.binding.bound && !b.contract.offer_n);
 }
 
+static void relinkVerification() {
+  Bench b(true, 2, true);
+  piano_mca_set_abi(&b.m, PIANO_MCA_ABI_OS4, PIANO_MCA_PDO_FMT_12B_TRIPLET);
+  b.mcaPdos = true; b.fwN = 2; b.fw[1][2] = 3000; b.mippsPending = true;
+  b.link.cfg.hv_caps = 1;
+  piano_mca_allow_fast(&b.m, 1, 0);
+  for (unsigned i = 0; i < 4; ++i) b.tick();
+  b.binding.begin(b.m, b.contract, 1, b.now);
+  CHECK(b.binding.link == b.m.links && b.binding.attach == 1 && !b.binding.relinked);
+
+  // Relink across s2idle must mark the inherited binding pending post-wake verification.
+  b.binding.relink(b.m.links + 1);
+  CHECK(b.binding.link == b.m.links + 1 && b.binding.attach == 1 && !b.binding.bound && b.binding.relinked);
+
+  // Partial wake scan (neither McaPdVerified nor McaPdos valid yet) keeps relinked pending.
+  PianoMca partial{};
+  piano_mca_set_abi(&partial, PIANO_MCA_ABI_OS4, PIANO_MCA_PDO_FMT_12B_TRIPLET);
+  partial.links = b.binding.link;
+  CHECK(!b.binding.needsRelinkReset(partial) && !b.binding.relinkVerified(partial));
+
+  // Verified compact 3-PDO on wake clears relinked cleanly.
+  PianoMca ok{};
+  piano_mca_set_abi(&ok, PIANO_MCA_ABI_OS4, PIANO_MCA_PDO_FMT_12B_TRIPLET);
+  ok.links = b.binding.link; ok.pdos = 3;
+  ok.value[McaPdos] = 3; ok.valid |= (1u << McaPdos);
+  ok.value[McaPdVerified] = 1; ok.valid |= (1u << McaPdVerified);
+  ok.pdo[0][0] = 5000; ok.pdo[0][1] = 11000; ok.pdo[0][2] = 5000;
+  ok.pdo[1][0] = 5000; ok.pdo[1][1] = 5000; ok.pdo[1][2] = 3000;
+  ok.pdo[2][0] = 9000; ok.pdo[2][1] = 9000; ok.pdo[2][2] = 3000;
+  ok.pdo_raw_ma[0] = 6100; ok.pdo_raw_ma[1] = ok.pdo_raw_ma[2] = 3000;
+  CHECK(!b.binding.needsRelinkReset(ok) && b.binding.relinkVerified(ok));
+
+  // Partial wake scan: 67W 3-PDO McaPdos arrived before McaPdVerified must stay pending (no false reset).
+  PianoMca pdosOnly = ok;
+  pdosOnly.valid &= ~(1u << McaPdVerified);
+  CHECK(!b.binding.needsRelinkReset(pdosOnly) && !b.binding.relinkVerified(pdosOnly));
+
+  // Partial wake scan: abi_guarded not yet established after mcaScan reset must stay pending.
+  PianoMca unguarded = ok;
+  unguarded.abi_guarded = 0;
+  unguarded.valid &= ~(1u << McaPdVerified);
+  CHECK(!b.binding.needsRelinkReset(unguarded) && !b.binding.relinkVerified(unguarded));
+
+  // Mid-sleep swap to a non-PD 5V charger (McaPdState != 2) triggers reset.
+  PianoMca nonPd = partial;
+  nonPd.value[McaPdState] = 0; nonPd.valid |= (1u << McaPdState);
+  CHECK(b.binding.needsRelinkReset(nonPd));
+
+  // Mid-sleep swap to a non-MiPPS charger (McaPdVerified == 0) triggers reset.
+  PianoMca swapped = ok;
+  swapped.value[McaPdVerified] = 0;
+  CHECK(b.binding.needsRelinkReset(swapped));
+
+  // Mid-sleep unplug/replug of Xiaomi MiPPS (2-PDO precursor, McaPdVerified absent) triggers reset.
+  PianoMca replug{};
+  piano_mca_set_abi(&replug, PIANO_MCA_ABI_OS4, PIANO_MCA_PDO_FMT_12B_TRIPLET);
+  replug.links = b.binding.link; replug.pdos = 2;
+  replug.value[McaPdos] = 2; replug.valid |= (1u << McaPdos);
+  replug.pdo[0][0] = replug.pdo[0][1] = 5000; replug.pdo[0][2] = 3000;
+  replug.pdo[1][0] = replug.pdo[1][1] = 9000; replug.pdo[1][2] = 3000;
+  CHECK(b.binding.needsRelinkReset(replug));
+}
+
 int main() {
   compactOs4Pps(false);
   compactOs4Pps(true);
   compactOs4Pps(true, true);
   compactOs4Pps(false, true);
+  relinkVerification();
   ladderOrder();
   pcUsbFixed5vEmptyMcaList();
   mippsVendorObject();

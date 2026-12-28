@@ -176,6 +176,7 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
 
     BOOL _popoverOpen;
     BOOL _screenAsleep;
+    BOOL _systemAsleep;
     BOOL _sessionActive;
     uint64_t _lastPopoverCloseTick;
     NSTimer *_launchOpenTimer;
@@ -496,7 +497,7 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
 #pragma mark - Timers, Power Sources, and Zero-Wakeup Sleep Lifecycle
 
 - (BOOL)isSuspended {
-    PianoSuspensionState state = { _screenAsleep ? true : false, _sessionActive ? true : false };
+    PianoSuspensionState state = { (_screenAsleep || _systemAsleep) ? true : false, _sessionActive ? true : false };
     return piano_is_suspended(state) ? YES : NO;
 }
 
@@ -586,9 +587,9 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
 }
 
 - (void)onScreenSleep:(NSNotification *)n   { (void)n; _screenAsleep = YES; [self updateActiveSubscriptions]; }
-- (void)onWillSleep:(NSNotification *)n     { (void)n; _screenAsleep = YES; [self updateActiveSubscriptions]; }
+- (void)onWillSleep:(NSNotification *)n     { (void)n; _systemAsleep = YES; [self updateActiveSubscriptions]; }
 - (void)onScreenWake:(NSNotification *)n    { (void)n; _screenAsleep = NO; [self resumeAfterWake]; }
-- (void)onDidWake:(NSNotification *)n       { (void)n; _screenAsleep = NO; [self resumeAfterWake]; }
+- (void)onDidWake:(NSNotification *)n       { (void)n; _systemAsleep = NO; [self resumeAfterWake]; }
 - (void)onSessionResign:(NSNotification *)n { (void)n; _sessionActive = NO; [self updateActiveSubscriptions]; }
 - (void)onSessionBecome:(NSNotification *)n { (void)n; _sessionActive = YES; [self resumeAfterWake]; }
 
@@ -682,11 +683,12 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
         return;
     }
     if ([self isSuspended]) {
-        NSLog(@"PianoStatus: clearing stale suspension state on popover show (asleep=%d session=%d)",
-              (int)_screenAsleep, (int)_sessionActive);
+        NSLog(@"PianoStatus: clearing stale suspension state on popover show (screenAsleep=%d systemAsleep=%d session=%d)",
+              (int)_screenAsleep, (int)_systemAsleep, (int)_sessionActive);
         PianoSuspensionState awake = piano_wake_for_user_interaction(
-            (PianoSuspensionState){ _screenAsleep ? true : false, _sessionActive ? true : false });
+            (PianoSuspensionState){ (_screenAsleep || _systemAsleep) ? true : false, _sessionActive ? true : false });
         _screenAsleep = awake.screen_asleep ? YES : NO;
+        _systemAsleep = awake.screen_asleep ? YES : NO;
         _sessionActive = awake.session_active ? YES : NO;
     }
     // Load the content view before showRelativeToRect: so loadView and relayoutPopover set
@@ -858,6 +860,7 @@ static void *kAppearanceKVOContext = &kAppearanceKVOContext;
     saveStatusPrefs([NSUserDefaults standardUserDefaults], _prefs);
     [_metrics applyChargeLimit:_prefs.chargeLimitPct];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if ([self isSuspended]) return;
         self->_power = [self->_metrics readPowerFull:self->_popoverOpen];
         [self updateStatusBarImage];
         if (self->_popoverOpen) [self refreshPopoverTelemetry];
