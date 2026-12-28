@@ -1101,3 +1101,7 @@ Linux 全链路和设备验证仍须使用相应构建产物的独立清单。
 - `tools/tests/test_full_parity_userland_and_esp.py`: `53be440de8b5e0140b9d2f6c9cb4045aff225be121188c35fb6af956ca2a9fa9` -> `7883ef46d0b4801e0f71ca8a9e4ab9eeb1bbcf7351ccc122b9965372b1f9a39a` (121220 bytes, Class A, `committed`)
 - `tools/tests/test_profile_and_userland.py`: `628a4cfdf2a5cd613602b8ed68605acfdfbc0594fd49edbb3d01fe6e44cd9b11` -> `bd82dbd4d8d899b8e9af8b9ee4035c39cf501b1b29e535b2a59b6c2228b9bfe7` (22703 bytes, Class A, `committed`)
 - `tools/tests/test_ufs_build_gates.py`: `056e187b2aee6732acf1be97965906faddded384b777b56430a6fc97e02ca97a` -> `f67836110e30e5003b3a9ed0201423464ba5374c502825492f733493b142ea0b` (16406 bytes, Class A, `committed`)
+
+### Guard NativeUfs RootCommands.h against unclocked MMIO (2026-12-28)
+
+- `drivers/NativeUfs/RootCommands.h`: `922d6907d454afb67e89882f72c8cd019506d6381e32ca9060737a72982c8ff4` -> `5a8d5cdc9da75c8854d9f69dfda49d8021cb7414e428aaec0fefa688a6b15f50` (58546 bytes, Class A, `committed`)

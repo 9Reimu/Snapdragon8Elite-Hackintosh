@@ -3583,6 +3583,14 @@
       "source": "release/pr-16-20-31",
       "class": "A",
       "status": "committed"
+    },
+    {
+      "path": "drivers/NativeUfs/RootCommands.h",
+      "old_sha256": "922d6907d454afb67e89882f72c8cd019506d6381e32ca9060737a72982c8ff4",
+      "new_sha256": "5a8d5cdc9da75c8854d9f69dfda49d8021cb7414e428aaec0fefa688a6b15f50",
+      "source": "release/pr-16-20-31",
+      "class": "A",
+      "status": "committed"
     }
   ]
 }
