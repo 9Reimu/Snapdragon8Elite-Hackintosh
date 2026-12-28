@@ -2371,7 +2371,7 @@
     {
       "path": "tools/tests/test_profile_and_userland.py",
       "old_sha256": "c0f2df8067ae849f4aeee20b328adb838a5bdf8d430d9679fc3d21c59bb9640c",
-      "new_sha256": "7569f9d24da5d31a1833bde9f8ea4bedd92e4a39dcf02791b95455ef73769ed1",
+      "new_sha256": "628a4cfdf2a5cd613602b8ed68605acfdfbc0594fd49edbb3d01fe6e44cd9b11",
       "source": "public-main",
       "class": "A",
       "status": "committed"
