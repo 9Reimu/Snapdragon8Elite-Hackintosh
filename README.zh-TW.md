@@ -5,15 +5,15 @@
 <h1 align="center">Snapdragon8Elite-Hackintosh</h1>
 
 <p align="center">
-  <b>在驍龍 8 至尊版平板上，從 UEFI 直接啟動 macOS 27 —— 原生零轉譯 Metal</b><br>
+  <b>在驍龍 8 至尊版平板上，從 UEFI 直接啟動 macOS 27</b><br>
   小米平板 8 Pro · SM8750 · 8 核 Oryon · Adreno 830 · macOS 27.3（26C5035r）
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/SoC-SM8750%20Snapdragon%208%20Elite-111827?style=flat-square" alt="SM8750">
-  <img src="https://img.shields.io/badge/GPU-Adreno%20830%20Native%20Metal%20V2-b45309?style=flat-square" alt="Adreno 830 Native Metal V2">
+  <img src="https://img.shields.io/badge/GPU-Adreno%20830%20Metal-b45309?style=flat-square" alt="Adreno 830 Metal">
   <img src="https://img.shields.io/badge/macOS-27.3%20(26C5035r)-1f2937?style=flat-square" alt="macOS 27.3">
-  <img src="https://img.shields.io/badge/Display-120%20Hz-0f766e?style=flat-square" alt="120 Hz">
+  <img src="https://img.shields.io/badge/Display-120%20%2F%20144%20Hz-0f766e?style=flat-square" alt="120 / 144 Hz">
   <img src="https://img.shields.io/badge/License-MIT-374151?style=flat-square" alt="MIT License">
 </p>
 
@@ -23,23 +23,27 @@
 
 <p align="center">
   <a href="docs/zh-CN/install.md">安裝教學</a> ·
+  <a href="docs/zh-CN/restore-android.md">恢復原廠單安卓分區（免 9008）</a> ·
   <a href="docs/zh-CN/benchmarks.md">跑分與最佳化</a> ·
   <a href="docs/reproducible-build/PLAN.md">可重現建置</a> ·
   <a href="CONTRIBUTING.md">參與貢獻</a>
 </p>
 
+> [!IMPORTANT]
+> **主線原生零轉譯（TurnipMetal / 原生 Metal 驅動）暫且擱置，仍在積極開發中。**
+
 > 開發者與 AI Agent 從零建置？先看 [建置指南](docs/BUILD-GUIDE.md)。
 
-> 遇到問題？先看 [故障排查](docs/zh-CN/troubleshooting.md)。
+> 遇到問題？先看 [故障排查](docs/zh-CN/troubleshooting.md)；想免 9008 退回原廠單安卓分區？見 [恢復原廠單安卓分區教學](docs/zh-CN/restore-android.md)。
 
 ---
 
 > [!WARNING]
 > 本專案仍在實驗階段，一切依現狀提供。刷機或開機失敗可能讓裝置暫時無法開機，也可能損壞資料，請務必先備份，只在你不介意風險的裝置上試用。本專案是社群獨立、非營利的開源工作，與 Apple、高通、小米沒有任何官方關係。倉庫裡沒有 Apple 系統檔案，也沒有高通或小米的韌體。
 
-| 原生零轉譯 GPU | 日常生態打通 | 安全測試與三系統 |
+| 圖形化一鍵安裝器 | 日常生態打通 | 安全測試與多系統 |
 | --- | --- | --- |
-| Metal（AIR）→ NIR → IR3 → PM4 直編，脫離 Turnip / Vulkan 轉譯層 | 120 Hz 顯示、完整藍牙（含音訊）、AirDrop / 接力、67W / 22.5W 快充 | `fastboot boot` 零寫入測試 + UniXNU 三系統切換（Android / macOS / Debian） |
+| `1.0.0-rc Spinning Earth`：60 FPS 雙圖示 Silk 引導 + 觸控介面 + WCN7860 Wi-Fi 7 + 自動校時與國內代理 | 120 / 144 Hz 高更新率、側邊指紋與面容 ID、Wi-Fi 7、完整藍牙、AirDrop / 隔空投送、快充與深睡 | `fastboot boot` 零寫入測試 + UniXNU 多系統切換（macOS / HyperOS / Linux / Fastboot） |
 
 ## 架構與啟動鏈
 
@@ -74,7 +78,7 @@ fastboot boot（測試）  ──► RAM 映像（UEFI FD + k27 核心 + ADT + �
 | CPU 多核 | **8,717** | Debian `9,326` / Windows `9,000` | 達同機 Debian **93.5%**（fix13 實測日誌） |
 | GPU Metal | **12,095** | Windows `18,800`（文件參考） | **100% 原生零轉譯**；fix13 為 `12,022`（11/11 子項全通過） |
 
-轉譯路徑的歷史最高分為 14,387，但主線堅持原生零轉譯。分數將在正式發布版本上重新實測。測試方法和逐版本最佳化見[跑分與最佳化](docs/zh-CN/benchmarks.md)。
+轉譯路徑的歷史最高分為 14,387；主線原生零轉譯（TurnipMetal / 原生 Metal 驅動）暫且擱置，仍在積極開發中。分數將在正式發布版本上重新實測。測試方法和逐版本最佳化見[跑分與最佳化](docs/zh-CN/benchmarks.md)。
 
 ## 硬體支援與待辦
 
@@ -82,39 +86,41 @@ fastboot boot（測試）  ──► RAM 映像（UEFI FD + k27 核心 + ADT + �
 | --- | :---: | --- |
 | **CPU** · Oryon 8 核 | ✅ | 全核 SMP，與原廠一致的頻率曲線與溫控排程 |
 | **記憶體** · 8 / 12 / 16 / 24 GB 全容量 | ✅ | 自動記憶體偵測（24 GB 實測可用 22.99 GiB） |
-| **GPU** · Adreno 830 | ✅ | 原生零轉譯 Metal V2、120 Hz 桌面合成、液態與動態壁紙 |
+| **GPU** · Adreno 830 | ✅ | 桌面合成、液態與動態壁紙（主線原生零轉譯暫且擱置，仍在積極開發中） |
 | **NPU / ANE** · Hexagon V79 | ✅ | Hexagon V79 NPU 與 Apple Neural Engine，支援實況文字、照片摳圖（拷貝主體） |
-| **顯示** · 內建螢幕 120 Hz | ✅ | 120 Hz 更新率、4 檔原生 HiDPI 縮放、夜覽、原生截圖、系統設定自動調整亮度 |
+| **顯示** · 內建螢幕 120 / 144 Hz | ✅ | 支援 **120 Hz / 144 Hz** 高更新率、原生 HiDPI 縮放、夜覽、原生截圖、系統設定自動調整亮度 |
 | **儲存** · UFS 4.0 / APFS | ✅ | 原生 UFS 4.0 高速讀寫與 APFS 持久化系統碟安裝 |
-| **輸入** · 觸控螢幕 | ✅ | 原生多指觸控手勢（點按、長按、捲動、縮放、旋轉、防誤觸） |
+| **輸入** · 觸控螢幕 | ✅ | 原生多指觸控手勢（點按、長按、捲動、縮放、旋轉、防誤觸）與螢幕旋轉 |
 | **輸入** · 鍵盤保護套 / 觸控板 | ✅ | 原生鍵盤與絲滑觸控板（登入畫面與啟動選單均可用） |
 | **輸入** · 實體按鍵 | ✅ | 平板電源鍵（短按鎖定/長按關機）與音量加減鍵預設開啟（`piano-input=1`） |
-| **網絡** · Wi-Fi | ✅ | 固定 `en0`、開機自動連線、開關控制、斷線自動重連 |
+| **網絡** · Wi-Fi 7（WCN7860） | ✅ | 固定 `en0`、開機自動連線、開關控制、斷線自動重連 |
 | **無線** · 藍牙 | ✅ | 藍牙鍵鼠、藍牙耳機與音箱音訊、手機配對 |
 | **生態** · 隔空投送 / 接力 | ✅ | AirDrop 雙向傳輸、接力等蘋果生態功能 |
 | **音訊** · 喇叭 / 麥克風 | ✅ | 原廠杜比音效外放，內建麥克風（含降噪）與全雙工通話 |
-| **電源** · 電池與充電 | ✅ | HyperOS 4 67W MiPPS / PPS 快充支援、電量與充電狀態顯示、80% 充電上限 |
+| **電源** · 電池與充電 | ✅ | 快充管理（HyperOS 4 67W MiPPS / PPS）、電量與充電狀態顯示、80% 充電上限 |
 | **影像** · 攝影機 | ✅ | 前後雙攝 1080p30（Spectra TFE 980）+ 後置自動對焦，支援 Photo Booth 即時預覽與錄影 |
-| **生物辨識** · 面容 ID（選用） | ✅ | 獨立 GPL-3.0 倉 [RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano)（提供一鍵成品包與選用靈動島動畫，40 語系極速刷臉解鎖） |
-| **媒體** · 視訊硬體解碼 | ✅ | H.264 / HEVC 硬體解碼，Safari、QuickTime、Chrome 流暢播放 |
+| **生物辨識** · 指紋辨識（Touch ID） | ✅ | 側邊電源鍵指紋解鎖（鎖定畫面解鎖、`sudo` 驗證、零步驟自動擷取）；原生「觸控 ID 與密碼」系統設定整合正在實機收尾中 |
+| **生物辨識** · 面容 ID | ✅ | `1.0.0-rc` 預設預裝 [RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano)（`RecognizeMe.app`，GPL-3.0 開源）+ `PianoIslandFaceID.app`（閉源預編譯靈動島動畫）+ 開機自啟；首次進桌面授權並錄入人臉即可用 |
+| **媒體** · 視訊硬體解碼 | ✅ | H.264 / HEVC / VP9 / AV1 硬體解碼，Safari、QuickTime、Chrome 流暢硬解 |
 | **媒體** · 視訊硬體編碼 | ✅ | H.264 / HEVC 硬體編碼（Iris VPU / VideoToolbox） |
 | **瀏覽器** · GPU 加速 | ✅ | Safari / Chrome 原生支援 WebGL 2 與 WebGPU |
-| **引導** · 多系統切換 | ✅ | UEFI Silk 60 FPS 視差 4 系統啟動選單（macOS / HyperOS / Linux / Fastboot，支援磁吸鍵盤與靜默開機） |
+| **安裝器** · 圖形化一鍵安裝器 | ✅ | **`1.0.0-rc Spinning Earth`**：60 FPS 雙圖示 Silk 引導 + 觸控介面 + WCN7860 Wi-Fi 7 + 自動校時與國內代理 |
+| **引導** · 多系統切換 | ✅ | UEFI Silk 60 FPS 視差啟動選單（macOS / HyperOS / Linux / Fastboot，支援磁吸鍵盤與靜默開機） |
 | **桌面與建置** · 配套工具 | ✅ | 系統靈動島、預設整合 `PianoStatus.app` 狀態列監控（快充協定/整機功耗/系統狀態）與純 Linux 全流程建置安裝 |
 | **外設** · USB 主機 / OTG | ✅ | USB-C 10 Gbps（UASP），外接 NVMe 實測讀 584 MB/s、寫 695 MB/s |
-| **應用** · 第三方 Metal 應用 | 🔧 | 地圖、火炬之光 II 等可正常執行；QQ 部分介面渲染最佳化中 |
-| **顯示** · 外接顯示器（USB-C DP） | 🔧 | 除錯中 |
+| **應用** · 第三方 Metal 應用 | ✅ | 主流第三方 Metal 應用、圖形軟體與遊戲均可正常運行 |
+| **顯示** · 外接顯示器（USB-C DP） | ⏳ | 驅動已完成，待實機驗收測試 |
 | **輸入** · 自動旋轉 | 🔧 | 感測器資料已通，自動旋轉除錯中 |
-| **電源** · 睡眠與喚醒 | ✅ | SM8750 硬體睡眠與喚醒，支援面板斷電冷喚醒及 `CXSD` / `DDR` 深睡 |
+| **電源** · 睡眠與喚醒 | ✅ | SM8750 硬體睡眠與喚醒，休眠功耗最佳化、面板斷電冷喚醒及 `CXSD` / `DDR` 深睡 |
 | **影像** · FaceTime | ⏳ | 待實機驗證 |
 
 ✅ 已在實機驗證 · 🔧 除錯中 · ⏳ 待驗證
 
-支援範圍：小米平板 8 Pro · 原廠 ROM OS4.0.0 / OS4.0.5 · 不支援 144 Hz 與指紋。
+支援範圍：小米平板 8 Pro · 原廠 ROM OS4.0.0 / OS4.0.5 · 已支援 120 Hz / 144 Hz 高更新率與側邊指紋辨識（原生「觸控 ID 與密碼」系統設定整合實機收尾中）。
 
 ## 快速開始
 
-完整步驟見 **[安裝教學](docs/zh-CN/install.md)**。大致流程如下：
+完整步驟見 **[安裝教學](docs/zh-CN/install.md)**；如需免 9008 退回原廠單安卓分區佈局，見 **[恢復原廠單安卓分區教學](docs/zh-CN/restore-android.md)**。大致流程如下：
 
 ```bash
 bash tools/doctor.sh
@@ -162,13 +168,12 @@ fastboot boot boot-piano-macos-ram-<variant>.img
 5. **實體按鍵（電源鍵 / 音量+ / 音量-）預設開啟與驗證**：
    - `v0.7.5` 的 `configs/profiles/piano-120hz-v2.toml` 已預設包含 `piano-input=1`（新建置映像在 split-ADT 下會自動寫入 `/chosen/piano-boot-args-ram` 尾部，非 split 下直接寫入 `unixnu.toml`）；
    - 舊版升級使用者若暫不重編 ADT，可在 Linux 下掛載 ESP，在 `/boot/efi/EFI/UniXNU/unixnu.toml` 的 `macos` `args` 中補入 `piano-input=1`（確保整行 `< 1024 B`）；重啟進 macOS 後執行 `ioreg -r -c PianoInput` 檢查節點，並實測短按鎖屏、長按關機與音量鍵。
-6. **可選：面容 ID / Face ID 安裝（獨立 GPL-3.0 倉 `RecognizeMe-piano`）**：
-   - **優先推薦：新手零編譯一鍵安裝（2 步完成）**
-
-     前往正式發布頁 [RecognizeMe-piano v0.7.5 Release](https://github.com/mccding/RecognizeMe-piano/releases/tag/v0.7.5) 下載以下成品包：
+6. **面容 ID / Face ID（`1.0.0-rc` 預設預裝；獨立 GPL-3.0 倉 `RecognizeMe-piano`）**：
+   - **`1.0.0-rc` 開箱即用（預設預裝）**：一鍵安裝器預設預裝 **`RecognizeMe.app`**（面容 ID 本體，GPL-3.0 開源，對應原始碼見 [RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano)）+ **`PianoIslandFaceID.app`**（客製靈動島解鎖動畫，獨立閉源預編譯附加元件）+ 開機自啟。首次進入桌面後，僅需在「系統設定 → 隱私權與安全性」授予**相機**與**輔助使用**權限，再到「系統設定 → 面容 ID」錄入人臉即可直接體驗靈動島刷臉解鎖（無需再前往另一倉庫單獨找包安裝，並保留卸載腳本可隨時還原）。
+   - **舊版獨立下載 / 單獨補裝（選用）**：前往正式發布頁 [RecognizeMe-piano v0.7.5 Release](https://github.com/mccding/RecognizeMe-piano/releases/tag/v0.7.5) 下載以下成品包：
 
      1. **面容 ID 本體（必裝，GPL-3.0 開源）**：下載 **`RecognizeMe-piano-v0.7.5-arm64.zip`** → 解壓並雙擊 **`install.command`**（輸入一次開機密碼）→ 彈窗時在「系統設定 → 隱私權與安全性」授予**相機**與**輔助使用**權限 → 開啟「系統設定 → 面容 ID」錄入人臉即可鎖定畫面刷臉解鎖。
-     2. **客製靈動島解鎖動畫（可選，獨立閉源預編譯附加包）**：下載 **`PianoIslandFaceID-v0.7.5-arm64e.zip`** → 解壓並雙擊 **`install.command`** → **無需重啟、無需修改 ESP**，安裝完鎖定畫面立刻生效（不裝則自動使用 RecognizeMe 內建動畫；如需卸載恢復內建動畫，雙擊 **`uninstall.command`**）。
+     2. **客製靈動島解鎖動畫（選用，獨立閉源預編譯附加包）**：下載 **`PianoIslandFaceID-v0.7.5-arm64e.zip`** → 解壓並雙擊 **`install.command`** → **無需重啟、無需修改 ESP**，安裝完鎖定畫面立刻生效（不裝則自動使用 RecognizeMe 內建動畫；如需卸載恢復內建動畫，雙擊 **`uninstall.command`**）。
 
    - **開發者從原始碼用 Xcode 編譯（可選）**
 

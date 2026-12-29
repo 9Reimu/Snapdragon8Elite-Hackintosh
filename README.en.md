@@ -5,15 +5,15 @@
 <h1 align="center">Snapdragon8Elite-Hackintosh</h1>
 
 <p align="center">
-  <b>Boot macOS 27 straight from UEFI on a Snapdragon 8 Elite tablet — Native Zero-Translation Metal</b><br>
+  <b>Boot macOS 27 straight from UEFI on a Snapdragon 8 Elite tablet</b><br>
   Xiaomi Pad 8 Pro · SM8750 · 8-core Oryon · Adreno 830 · macOS 27.3 (26C5035r)
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/SoC-SM8750%20Snapdragon%208%20Elite-111827?style=flat-square" alt="SM8750">
-  <img src="https://img.shields.io/badge/GPU-Adreno%20830%20Native%20Metal%20V2-b45309?style=flat-square" alt="Adreno 830 Native Metal V2">
+  <img src="https://img.shields.io/badge/GPU-Adreno%20830%20Metal-b45309?style=flat-square" alt="Adreno 830 Metal">
   <img src="https://img.shields.io/badge/macOS-27.3%20(26C5035r)-1f2937?style=flat-square" alt="macOS 27.3">
-  <img src="https://img.shields.io/badge/Display-120%20Hz-0f766e?style=flat-square" alt="120 Hz">
+  <img src="https://img.shields.io/badge/Display-120%20%2F%20144%20Hz-0f766e?style=flat-square" alt="120 / 144 Hz">
   <img src="https://img.shields.io/badge/License-MIT-374151?style=flat-square" alt="MIT License">
 </p>
 
@@ -22,24 +22,28 @@
 </p>
 
 <p align="center">
-  <a href="docs/zh-CN/install.md">安装教程</a> ·
+  <a href="docs/zh-CN/install.md">Install guide (ZH)</a> ·
+  <a href="docs/zh-CN/restore-android.md">Restore stock Android (ZH, no 9008)</a> ·
   <a href="docs/zh-CN/benchmarks.md">Benchmarks</a> ·
   <a href="docs/reproducible-build/PLAN.md">Reproducible build</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
+> [!IMPORTANT]
+> **Mainline native zero-translation Metal (TurnipMetal) is temporarily on hold and remains under active development.**
+
 > Building from scratch? Start with the [Build Guide](docs/BUILD-GUIDE.md).
 
-> Running into trouble? See the [Troubleshooting Guide (ZH)](docs/zh-CN/troubleshooting.md).
+> Running into trouble? See the [Troubleshooting Guide (ZH)](docs/zh-CN/troubleshooting.md). Need to return to a stock single-Android partition layout without EDL/9008? See [Restore Stock Android (ZH)](docs/zh-CN/restore-android.md).
 
 ---
 
 > [!WARNING]
 > This project is still experimental and is provided as is. A failed flash or boot can leave your device temporarily unbootable or damage your data, so back up first and only try it on a device you can afford to risk. This is independent, non-profit, open-source community work with no official connection to Apple, Qualcomm or Xiaomi. The repository contains no Apple system files and no Qualcomm or Xiaomi firmware.
 
-| Zero-Translation GPU | Everyday Ecosystem | Safe Testing & Triple-Boot |
+| Graphical One-Click Installer | Everyday Ecosystem | Safe Testing & Multi-Boot |
 | --- | --- | --- |
-| Metal (AIR) → NIR → IR3 → PM4 compiled directly, no Turnip / Vulkan translation layer | 120 Hz display, full Bluetooth (including audio), AirDrop / Handoff, 67W / 22.5W fast charging | Zero-write `fastboot boot` testing + UniXNU three-system switching (Android / macOS / Debian) |
+| `1.0.0-rc Spinning Earth`: 60 FPS dual-icon Silk boot + touch UI + WCN7860 Wi-Fi 7 + auto clock sync & CN mirrors | 120 / 144 Hz display, side fingerprint & Face ID, Wi-Fi 7, full Bluetooth, AirDrop, fast charging & deep sleep | Zero-write `fastboot boot` testing + UniXNU multi-OS switching (macOS / HyperOS / Linux / Fastboot) |
 
 ## Architecture & Boot Chain
 
@@ -74,7 +78,7 @@ Measured on the same Xiaomi Pad 8 Pro (Geekbench 7):
 | CPU multi-core | **8,717** | Debian `9,326` / Windows `9,000` | **93.5%** of same-device Debian (fix13 measured log) |
 | GPU Metal | **12,095** | Windows `18,800` (documentation reference) | **100% native zero-translation**; fix13 was `12,022` (11/11 subtests passed) |
 
-The historical translation-path peak was 14,387, but the main line stays native zero-translation. Scores will be re-run on the final release. Methodology and per-version optimization notes are in [Benchmarks](docs/zh-CN/benchmarks.md).
+The historical translation-path peak was 14,387; mainline native zero-translation Metal (TurnipMetal) is temporarily on hold and remains under active development. Scores will be re-run on the final release. Methodology and per-version optimization notes are in [Benchmarks](docs/zh-CN/benchmarks.md).
 
 ## Hardware Support & Roadmap
 
@@ -82,39 +86,41 @@ The historical translation-path peak was 14,387, but the main line stays native 
 | --- | :---: | --- |
 | **CPU** · Oryon 8-core | ✅ | Full SMP with stock-aligned frequency curve and thermal throttling |
 | **Memory** · 8 / 12 / 16 / 24 GB | ✅ | Automatic memory discovery (22.99 GiB usable measured on 24 GB) |
-| **GPU** · Adreno 830 | ✅ | Native zero-translation Metal V2, 120 Hz compositing, liquid & dynamic wallpapers |
+| **GPU** · Adreno 830 | ✅ | Desktop compositing, liquid & dynamic wallpapers (mainline native zero-translation temporarily on hold; under active development) |
 | **NPU / ANE** · Hexagon V79 | ✅ | Hexagon V79 NPU & Apple Neural Engine with Live Text and Copy Subject |
-| **Display** · Built-in 120 Hz | ✅ | 120 Hz refresh rate, 4 native HiDPI scales, Night Shift, screenshots, System Settings auto-brightness |
+| **Display** · Built-in 120 / 144 Hz | ✅ | **120 Hz / 144 Hz** high refresh rate, native HiDPI scaling, Night Shift, screenshots, System Settings auto-brightness |
 | **Storage** · UFS 4.0 / APFS | ✅ | Native UFS 4.0 storage and persistent APFS system installation |
-| **Input** · Touchscreen | ✅ | Native multi-touch gestures (tap, long-press, scroll, pinch zoom, rotate, palm rejection) |
+| **Input** · Touchscreen | ✅ | Native multi-touch gestures (tap, long-press, scroll, pinch zoom, rotate, palm rejection) and screen rotation |
 | **Input** · Keyboard cover / trackpad | ✅ | Native keyboard and smooth trackpad (login window and boot menu) |
 | **Input** · Physical buttons | ✅ | Tablet power (short-press lock / long-press shutdown) and volume keys enabled by default (`piano-input=1`) |
-| **Network** · Wi-Fi | ✅ | Bound to `en0`, auto-connect on boot, toggle control, auto-reconnect |
+| **Network** · Wi-Fi 7 (WCN7860) | ✅ | Bound to `en0`, auto-connect on boot, toggle control, auto-reconnect |
 | **Wireless** · Bluetooth | ✅ | Keyboards, mice/trackpads, headphones/speakers audio, phone pairing |
 | **Ecosystem** · AirDrop / Handoff | ✅ | Bidirectional AirDrop, Handoff and Apple ecosystem features |
 | **Audio** · Speakers / microphone | ✅ | Stock Dolby speakers, built-in microphone with noise reduction and full-duplex audio |
-| **Power** · Battery & charging | ✅ | HyperOS 4 67W MiPPS / PPS fast charging, battery/charging status, and 80% charge limit |
+| **Power** · Battery & charging | ✅ | Fast-charge management (HyperOS 4 67W MiPPS / PPS), battery/charging status, and 80% charge limit |
 | **Imaging** · Camera | ✅ | Front & rear 1080p30 (Spectra TFE 980) + rear autofocus, Photo Booth live preview and video recording |
-| **Biometrics** · Face ID (optional) | ✅ | Standalone GPL-3.0 repo [RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano) (one-click prebuilt packages & optional Dynamic Island animation, 40 languages) |
-| **Media** · Hardware video decode | ✅ | H.264 / HEVC hardware decoding in Safari, QuickTime, and Chrome |
+| **Biometrics** · Fingerprint (Touch ID) | ✅ | Side power-button fingerprint unlock (lock screen unlock, `sudo` auth, zero-step automatic extraction; native "Touch ID & Password" System Settings integration finishing live verification) |
+| **Biometrics** · Face ID | ✅ | `1.0.0-rc` preinstalls [RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano) (`RecognizeMe.app`, GPL-3.0 open source) + `PianoIslandFaceID.app` (closed-source prebuilt Dynamic Island animation) + login autostart; grant permissions and enroll on first boot |
+| **Media** · Hardware video decode | ✅ | H.264 / HEVC / VP9 / AV1 hardware decoding in Safari, QuickTime, and Chrome |
 | **Media** · Hardware video encode | ✅ | H.264 / HEVC hardware encoding (Iris VPU / VideoToolbox) |
 | **Browser** · GPU acceleration | ✅ | Native WebGL 2 and WebGPU in Safari / Chrome |
-| **Boot** · Multi-OS switching | ✅ | UEFI Silk 60 FPS parallax 4-OS boot menu (macOS / HyperOS / Linux / Fastboot, pogo keyboard and quiet boot) |
+| **Installer** · Graphical one-click installer | ✅ | **`1.0.0-rc Spinning Earth`**: 60 FPS dual-icon Silk boot + touch UI + WCN7860 Wi-Fi 7 + auto clock sync & CN mirror proxy |
+| **Boot** · Multi-OS switching | ✅ | UEFI Silk 60 FPS parallax boot menu (macOS / HyperOS / Linux / Fastboot, pogo keyboard and quiet boot) |
 | **Desktop & Build** · Tooling | ✅ | System Dynamic Island, default `PianoStatus.app` menu bar monitor (charging protocol / power / system status), and pure-Linux build and install |
 | **Peripherals** · USB Host / OTG | ✅ | USB-C 10 Gbps (UASP), external NVMe verified at 584 MB/s read / 695 MB/s write |
-| **Apps** · Third-party Metal apps | 🔧 | Maps, Torchlight II, etc. work normally; QQ partial UI rendering under optimization |
-| **Display** · External display (USB-C DP) | 🔧 | In progress |
+| **Apps** · Third-party Metal apps | ✅ | Mainstream third-party Metal apps, graphics software, and games run smoothly |
+| **Display** · External display (USB-C DP) | ⏳ | Driver complete; pending live hardware verification |
 | **Input** · Auto-rotation | 🔧 | Sensor data working; auto-rotation in progress |
-| **Power** · Sleep & wake | ✅ | SM8750 hardware sleep & wake with panel cold wake and `CXSD` / `DDR` deep sleep |
+| **Power** · Sleep & wake | ✅ | SM8750 hardware sleep & wake, sleep power optimization, panel cold wake, and `CXSD` / `DDR` deep sleep |
 | **Imaging** · FaceTime | ⏳ | Pending hardware verification |
 
 ✅ Verified on real hardware · 🔧 In debugging · ⏳ To be verified
 
-Supported scope: Xiaomi Pad 8 Pro · stock ROM OS4.0.0 / OS4.0.5 · 144 Hz and fingerprint are not supported.
+Supported scope: Xiaomi Pad 8 Pro · stock ROM OS4.0.0 / OS4.0.5 · 120 Hz / 144 Hz and side fingerprint are supported (native "Touch ID & Password" System Settings integration finishing live verification).
 
 ## Quick Start
 
-Full steps are in the **[Installation guide](docs/zh-CN/install.md)**. Roughly:
+Full steps are in the **[Installation guide](docs/zh-CN/install.md)**. To restore the stock single-Android partition layout without EDL/9008, see **[Restore Stock Android (ZH)](docs/zh-CN/restore-android.md)**. Roughly:
 
 ```bash
 bash tools/doctor.sh
@@ -162,10 +168,9 @@ fastboot boot boot-piano-macos-ram-<variant>.img
 5. **Physical Buttons (Power / Volume+ / Volume-)**:
    - `v0.7.5` enables `piano-input=1` by default in `configs/profiles/piano-120hz-v2.toml` (placed in the `/chosen/piano-boot-args-ram` ADT tail for split-ADT builds, or directly in `unixnu.toml` for non-split builds);
    - Upgrading from an older build without rebuilding the ADT: mount the ESP under Linux, append `piano-input=1` to the `macos` `args` line in `/boot/efi/EFI/UniXNU/unixnu.toml` (keeping the line `< 1024 B`). After booting macOS, verify with `ioreg -r -c PianoInput` and test short-press lock, long-press power, and volume keys.
-6. **Optional: Face ID Setup (standalone GPL-3.0 repo `RecognizeMe-piano`)**:
-   - **Recommended: Zero-Compile One-Click Install (2 steps)**
-
-     Download the prebuilt packages from the official release page [RecognizeMe-piano v0.7.5 Release](https://github.com/mccding/RecognizeMe-piano/releases/tag/v0.7.5):
+6. **Face ID (preinstalled by `1.0.0-rc`; standalone GPL-3.0 repo `RecognizeMe-piano`)**:
+   - **Out-of-the-box in `1.0.0-rc` (preinstalled by default)**: the one-click installer preinstalls **`RecognizeMe.app`** (Face ID core, GPL-3.0 open source; corresponding source in [RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano)) + **`PianoIslandFaceID.app`** (custom Dynamic Island unlock animation, standalone closed-source prebuilt add-on) + login autostart. On first desktop boot, simply grant **Camera** and **Accessibility** permissions under System Settings → Privacy & Security and enroll your face under System Settings → Face ID (no separate repository download needed; an uninstall script is retained to revert at any time).
+   - **Standalone Download / Legacy Installs (optional)**: download the prebuilt packages from the official release page [RecognizeMe-piano v0.7.5 Release](https://github.com/mccding/RecognizeMe-piano/releases/tag/v0.7.5):
 
      1. **Face ID Core (required, GPL-3.0 open source)**: download **`RecognizeMe-piano-v0.7.5-arm64.zip`** → unzip and double-click **`install.command`** (enter your login password once) → grant **Camera** and **Accessibility** when prompted under System Settings → Privacy & Security → open System Settings → Face ID and enroll your face to unlock from the lock screen.
      2. **Custom Dynamic Island Unlock Animation (optional, standalone closed-source prebuilt add-on)**: download **`PianoIslandFaceID-v0.7.5-arm64e.zip`** → unzip and double-click **`install.command`** → **no reboot and no ESP changes required**, takes effect on the lock screen immediately (skipping it automatically uses RecognizeMe's built-in animation; double-click **`uninstall.command`** to revert).

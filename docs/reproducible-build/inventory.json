@@ -2691,7 +2691,7 @@
     {
       "path": "README.md",
       "old_sha256": "d9b42d85a5b626ddcc062daf12718fbf7ab8f9da90c49f328a7f64b7e2a925e5",
-      "new_sha256": "46fdc9d45e7db139a998794097953cf2bf9a157a15787f1a9f330e4f6fd3f209",
+      "new_sha256": "5ee72b5517789ae3d4e42f5dfd3b461249930b2aece1e8ba3191d9898de8ce41",
       "source": "docs/readme-sync-main",
       "class": "A",
       "status": "committed"

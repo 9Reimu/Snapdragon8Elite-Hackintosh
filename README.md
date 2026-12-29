@@ -5,15 +5,15 @@
 <h1 align="center">Snapdragon8Elite-Hackintosh</h1>
 
 <p align="center">
-  <b>在骁龙 8 至尊版平板上，从 UEFI 直接启动 macOS 27 —— 原生零转译 Metal</b><br>
+  <b>在骁龙 8 至尊版平板上，从 UEFI 直接启动 macOS 27</b><br>
   小米平板 8 Pro · SM8750 · 8 核 Oryon · Adreno 830 · macOS 27.3（26C5035r）
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/SoC-SM8750%20Snapdragon%208%20Elite-111827?style=flat-square" alt="SM8750">
-  <img src="https://img.shields.io/badge/GPU-Adreno%20830%20Native%20Metal%20V2-b45309?style=flat-square" alt="Adreno 830 Native Metal V2">
+  <img src="https://img.shields.io/badge/GPU-Adreno%20830%20Metal-b45309?style=flat-square" alt="Adreno 830 Metal">
   <img src="https://img.shields.io/badge/macOS-27.3%20(26C5035r)-1f2937?style=flat-square" alt="macOS 27.3">
-  <img src="https://img.shields.io/badge/Display-120%20Hz-0f766e?style=flat-square" alt="120 Hz">
+  <img src="https://img.shields.io/badge/Display-120%20%2F%20144%20Hz-0f766e?style=flat-square" alt="120 / 144 Hz">
   <img src="https://img.shields.io/badge/License-MIT-374151?style=flat-square" alt="MIT License">
 </p>
 
@@ -24,23 +24,27 @@
 <p align="center">
   <a href="docs/zh-CN/build-and-install.md">纯 Linux 构建与安装（含填三码）</a> ·
   <a href="docs/zh-CN/install.md">安装教程</a> ·
+  <a href="docs/zh-CN/restore-android.md">恢复原厂单安卓分区（免 9008）</a> ·
   <a href="docs/zh-CN/benchmarks.md">跑分与优化</a> ·
   <a href="docs/reproducible-build/PLAN.md">可复现构建</a> ·
   <a href="CONTRIBUTING.md">参与贡献</a>
 </p>
 
+> [!IMPORTANT]
+> **主线原生零转译（TurnipMetal / 原生 Metal 驱动）暂且搁置，仍在积极开发中。**
+
 > 从零纯 Linux 构建并注入三码？先看 [纯 Linux 构建与安装指南](docs/zh-CN/build-and-install.md)（英文技术索引见 [BUILD-GUIDE.md](docs/BUILD-GUIDE.md)）。
 
-> 遇到问题？先看 [故障排查](docs/zh-CN/troubleshooting.md)。
+> 遇到问题？先看 [故障排查](docs/zh-CN/troubleshooting.md)；想免 9008 退回原厂单安卓分区？见 [恢复原厂单安卓分区教程](docs/zh-CN/restore-android.md)。
 
 ---
 
 > [!WARNING]
 > 本项目仍在实验阶段，一切按现状提供。刷机或启动失败可能让设备暂时无法开机，也可能损坏数据，请务必先备份，只在你不介意风险的设备上试用。本项目是社区独立、非营利的开源工作，与 Apple、高通、小米没有任何官方关系。仓库里没有 Apple 系统文件，也没有高通或小米的固件。
 
-| 原生零转译 GPU | 日常生态打通 | 安全测试与三系统 |
+| 图形化一键安装器 | 日常生态打通 | 安全测试与多系统 |
 | --- | --- | --- |
-| Metal（AIR）→ NIR → IR3 → PM4 直编，脱离 Turnip / Vulkan 转译层 | 120 Hz 显示、完整蓝牙（含音频）、AirDrop / 接力、67W / 22.5W 快充 | `fastboot boot` 零写入测试 + UniXNU 三系统切换（Android / macOS / Debian） |
+| `1.0.0-rc Spinning Earth`：60 FPS 双图标 Silk 引导 + 触控界面 + WCN7860 Wi-Fi 7 + 自动校时与国内代理 | 120 / 144 Hz 高刷、侧边指纹与面容 ID、Wi-Fi 7、完整蓝牙、AirDrop / 隔空投送、快充与深睡 | `fastboot boot` 零写入测试 + UniXNU 多系统切换（macOS / HyperOS / Linux / Fastboot） |
 
 ## 架构与启动链
 
@@ -75,7 +79,7 @@ fastboot boot（测试）  ──► RAM 镜像（UEFI FD + k27 内核 + ADT + �
 | CPU 多核 | **8,717** | Debian `9,326` / Windows `9,000` | 达同机 Debian **93.5%**（fix13 实测日志） |
 | GPU Metal | **12,095** | Windows `18,800`（文档参考） | **100% 原生零转译**；fix13 为 `12,022`（11/11 子项全通过） |
 
-转译路径的历史最高分为 14,387，但主线坚持原生零转译。分数将在正式发布版本上重新实测。测试方法和逐版本优化见[跑分与优化](docs/zh-CN/benchmarks.md)。
+转译路径的历史最高分为 14,387；主线原生零转译（TurnipMetal / 原生 Metal 驱动）暂且搁置，仍在积极开发中。分数将在正式发布版本上重新实测。测试方法和逐版本优化见[跑分与优化](docs/zh-CN/benchmarks.md)。
 
 ## 硬件支持与待办
 
@@ -83,39 +87,41 @@ fastboot boot（测试）  ──► RAM 镜像（UEFI FD + k27 内核 + ADT + �
 | --- | :---: | --- |
 | **CPU** · Oryon 8 核 | ✅ | 全核 SMP，与原厂一致的频率曲线与温控调度 |
 | **内存** · 8 / 12 / 16 / 24 GB 全容量 | ✅ | 自动内存发现（24 GB 实测可用 22.99 GiB） |
-| **GPU** · Adreno 830 | ✅ | 原生零转译 Metal V2、120 Hz 桌面合成、液态与动态壁纸 |
+| **GPU** · Adreno 830 | ✅ | 桌面合成、液态与动态壁纸（主线原生零转译暂且搁置，仍在积极开发中） |
 | **NPU / ANE** · Hexagon V79 | ✅ | Hexagon V79 NPU 与 Apple Neural Engine，支持实况文本、照片抠图（拷贝对象） |
-| **显示** · 内置屏幕 120 Hz | ✅ | 120 Hz 刷新率、4 档原生 HiDPI 缩放、夜览、原生截图、系统设置自动调节亮度 |
+| **显示** · 内置屏幕 120 / 144 Hz | ✅ | 支持 **120 Hz / 144 Hz** 高刷、原生 HiDPI 缩放、夜览、原生截图、系统设置自动调节亮度 |
 | **存储** · UFS 4.0 / APFS | ✅ | 原生 UFS 4.0 高速读写与 APFS 持久化系统盘安装 |
-| **输入** · 触摸屏 | ✅ | 原生多指触控手势（点按、长按、滚动、缩放、旋转、防误触） |
+| **输入** · 触摸屏 | ✅ | 原生多指触控手势（点按、长按、滚动、缩放、旋转、防误触）与屏幕旋转 |
 | **输入** · 键盘保护套 / 触控板 | ✅ | 原生键盘与丝滑触控板（登录界面与引导菜单均可用） |
 | **输入** · 物理按键 | ✅ | 平板电源键（短按锁屏/长按关机）与音量加减键默认开启（`piano-input=1`） |
-| **网络** · Wi-Fi | ✅ | 固定 `en0`、开机自动连接、开关控制、断线自动重连 |
+| **网络** · Wi-Fi 7（WCN7860） | ✅ | 固定 `en0`、开机自动连接、开关控制、断线自动重连 |
 | **无线** · 蓝牙 | ✅ | 蓝牙键鼠、蓝牙耳机与音箱音频、手机配对 |
 | **生态** · 隔空投送 / 接力 | ✅ | AirDrop 双向传输、接力等苹果生态功能 |
 | **音频** · 扬声器 / 麦克风 | ✅ | 原厂杜比音效外放，内置麦克风（含降噪）与全双工通话 |
-| **电源** · 电池与充电 | ✅ | HyperOS 4 67W MiPPS / PPS 快充支持、电量与充电状态显示、80% 充电上限 |
+| **电源** · 电池与充电 | ✅ | 快充管理（HyperOS 4 67W MiPPS / PPS）、电量与充电状态显示、80% 充电上限 |
 | **影像** · 摄像头 | ✅ | 前后双摄 1080p30（Spectra TFE 980）+ 后置自动对焦，支持 Photo Booth 实时预览与录像 |
-| **生物识别** · 面容 ID（可选） | ✅ | 独立 GPL-3.0 仓 [RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano)（提供一键成品包与可选灵动岛动画，40 语种极速刷脸解锁） |
-| **媒体** · 视频硬件解码 | ✅ | H.264 / HEVC 硬件解码，Safari、QuickTime、Chrome 流畅播放 |
+| **生物识别** · 指纹识别（Touch ID） | ✅ | 侧边电源键指纹解锁（锁屏解锁、`sudo` 验证、零步骤自动提取）；原生「触控 ID 与密码」系统设置集成正在实机收尾中 |
+| **生物识别** · 面容 ID | ✅ | `1.0.0-rc` 默认预装 [RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano)（`RecognizeMe.app`，GPL-3.0 开源）+ `PianoIslandFaceID.app`（闭源预编译灵动岛动效）+ 开机自启；首次进桌面授权并录入人脸即可用 |
+| **媒体** · 视频硬件解码 | ✅ | H.264 / HEVC / VP9 / AV1 硬件解码，Safari、QuickTime、Chrome 流畅硬解 |
 | **媒体** · 视频硬件编码 | ✅ | H.264 / HEVC 硬件编码（Iris VPU / VideoToolbox） |
 | **浏览器** · GPU 加速 | ✅ | Safari / Chrome 原生支持 WebGL 2 与 WebGPU |
-| **引导** · 多系统切换 | ✅ | UEFI Silk 60 FPS 视差 4 系统引导菜单（macOS / HyperOS / Linux / Fastboot，支持磁吸键盘与静默开机） |
+| **安装器** · 图形化一键安装器 | ✅ | **`1.0.0-rc Spinning Earth`**：60 FPS 双图标 Silk 引导 + 触控界面 + WCN7860 Wi-Fi 7 + 自动校时与国内代理 |
+| **引导** · 多系统切换 | ✅ | UEFI Silk 60 FPS 视差引导菜单（macOS / HyperOS / Linux / Fastboot，支持磁吸键盘与静默开机） |
 | **桌面与构建** · 配套工具 | ✅ | 系统灵动岛、默认集成 `PianoStatus.app` 状态栏监控（快充协议/整机功耗/系统状态）与纯 Linux 全流程构建安装 |
 | **外设** · USB 主机 / OTG | ✅ | USB-C 10 Gbps（UASP），外接 NVMe 实测读 584 MB/s、写 695 MB/s |
-| **应用** · 第三方 Metal 应用 | 🔧 | 地图、火炬之光 II 等可正常运行；QQ 部分界面渲染优化中 |
-| **显示** · 外接显示器（USB-C DP） | 🔧 | 调试中 |
+| **应用** · 第三方 Metal 应用 | ✅ | 主流第三方 Metal 应用、图形软件与游戏均可正常运行 |
+| **显示** · 外接显示器（USB-C DP） | ⏳ | 驱动已完成，待真机验收测试 |
 | **输入** · 自动旋转 | 🔧 | 传感器数据已通，自动旋转调试中 |
-| **电源** · 睡眠与唤醒 | ✅ | SM8750 硬件睡眠与唤醒，支持面板断电冷唤醒及 `CXSD` / `DDR` 深睡 |
+| **电源** · 睡眠与唤醒 | ✅ | SM8750 硬件睡眠与唤醒，休眠功耗优化、面板断电冷唤醒及 `CXSD` / `DDR` 深睡 |
 | **影像** · FaceTime | ⏳ | 待真机验证 |
 
 ✅ 已在实机验证 · 🔧 调试中 · ⏳ 待验证
 
-支持范围：小米平板 8 Pro · 原厂 ROM OS4.0.0 / OS4.0.5 · 不支持 144 Hz 与指纹。
+支持范围：小米平板 8 Pro · 原厂 ROM OS4.0.0 / OS4.0.5 · 已支持 120 Hz / 144 Hz 高刷与侧边指纹识别（原生「触控 ID 与密码」系统设置集成实机收尾中）。
 
 ## 快速开始
 
-完整步骤见 **[安装教程](docs/zh-CN/install.md)**。大致流程如下：
+完整步骤见 **[安装教程](docs/zh-CN/install.md)**；如需免 9008 退回原厂单安卓分区布局，见 **[恢复原厂单安卓分区教程](docs/zh-CN/restore-android.md)**。大致流程如下：
 
 ```bash
 bash tools/doctor.sh
@@ -163,10 +169,9 @@ fastboot boot boot-piano-macos-ram-<variant>.img
 5. **物理按键（电源键 / 音量+ / 音量-）默认开启与验证**：
    - `v0.7.5` 的 `configs/profiles/piano-120hz-v2.toml` 已默认包含 `piano-input=1`（新构建镜像在 split-ADT 下会自动写入 `/chosen/piano-boot-args-ram` 尾部，非 split 下直接写入 `unixnu.toml`）；
    - 老版本升级用户若暂不重编 ADT，可在 Linux 下挂载 ESP，在 `/boot/efi/EFI/UniXNU/unixnu.toml` 的 `macos` `args` 中补入 `piano-input=1`（确保整行 `< 1024 B`）；重启进 macOS 后执行 `ioreg -r -c PianoInput` 检查节点，并实测短按锁屏、长按关机与音量键。
-6. **可选：面容 ID / Face ID 安装（独立 GPL-3.0 仓 `RecognizeMe-piano`）**：
-   - **优先推荐：新手零编译一键安装（2 步完成）**
-
-     前往正式发布页 [RecognizeMe-piano v0.7.5 Release](https://github.com/mccding/RecognizeMe-piano/releases/tag/v0.7.5) 下载以下成品包：
+6. **面容 ID / Face ID（`1.0.0-rc` 默认预装；独立 GPL-3.0 仓 `RecognizeMe-piano`）**：
+   - **`1.0.0-rc` 开箱即用（默认预装）**：一键安装器默认预装 **`RecognizeMe.app`**（面容 ID 本体，GPL-3.0 开源，对应源码见 [RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano)）+ **`PianoIslandFaceID.app`**（定制灵动岛解锁动画，独立闭源预编译附加组件）+ 开机自启。首次进入桌面后，仅需在「系统设置 → 隐私与安全性」授予**相机**与**辅助功能**权限，再到「系统设置 → 面容 ID」录入人脸即可直接体验灵动岛刷脸解锁（无需再前往另一仓库单独找包安装，并保留卸载脚本可随时还原）。
+   - **旧版独立下载 / 单独补装（可选）**：前往正式发布页 [RecognizeMe-piano v0.7.5 Release](https://github.com/mccding/RecognizeMe-piano/releases/tag/v0.7.5) 下载以下成品包：
 
      1. **面容 ID 本体（必装，GPL-3.0 开源）**：下载 **`RecognizeMe-piano-v0.7.5-arm64.zip`** → 解压并双击 **`install.command`**（输入一次开机密码）→ 弹窗时在「系统设置 → 隐私与安全性」授予**相机**与**辅助功能**权限 → 打开「系统设置 → 面容 ID」录入人脸即可锁屏刷脸解锁。
      2. **定制灵动岛解锁动画（可选，独立闭源预编译附加包）**：下载 **`PianoIslandFaceID-v0.7.5-arm64e.zip`** → 解压并双击 **`install.command`** → **无需重启、无需修改 ESP**，安装完锁屏立刻生效（不装则自动使用 RecognizeMe 自带内置动画；如需卸载恢复内置动画，双击 **`uninstall.command`**）。
