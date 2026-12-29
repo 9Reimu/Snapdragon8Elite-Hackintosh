@@ -258,3 +258,11 @@ AI Agent 在本仓做机械执行时的零 SSH 假设清单：
   <img src="docs/assets/wechat-donate.png" width="200" alt="微信赞赏"><br>
   微信赞赏
 </p>
+
+### 赞助 Token 致谢名单
+
+排名不分先后，感谢每一位赞助支持本项目开发与 AI Token 算力的朋友！（共 38 位）
+
+<p align="center">
+  <code>陀螺</code> · <code>wosdkdhbwjs</code> · <code>Elwis.</code> · <code>Zzzz丶</code> · <code>liuxiaoming</code> · <code>interP</code> · <code>汐シャドー°（wx哪鹕不鹈鹈哪鹕）</code> · <code>兴起</code> · <code>轻舟已过万重山</code> · <code>Pleasure API</code> · <code>小豪</code> · <code>Archy</code> · <code>seiyou</code> · <code>花开、若夕</code> · <code>Sky.Zhu</code> · <code>ctby</code> · <code>MX</code> · <code>知与君同</code> · <code>泽日一番</code> · <code>╰ 靖﹎℡</code> · <code>程先明</code> · <code>薄雾</code> · <code>cheinrhaeguo</code> · <code>bakuman</code> · <code>满冬</code> · <code>Yuan-Hao</code> · <code>大低谷纪念碑</code> · <code>向国庆</code> · <code>Yosemite（aliez）</code> · <code>cotton_pro</code> · <code>かん先森</code> · <code>陈</code> · <code>wandayu3306</code> · <code>雨落人</code> · <code>周先生</code> · <code>大马</code> · <code>Daniel兔兔</code> · <code>Accelerator</code>
+</p>

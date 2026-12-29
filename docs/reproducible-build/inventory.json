@@ -2690,8 +2690,8 @@
     },
     {
       "path": "README.md",
-      "old_sha256": "d9b42d85a5b626ddcc062daf12718fbf7ab8f9da90c49f328a7f64b7e2a925e5",
-      "new_sha256": "5ee72b5517789ae3d4e42f5dfd3b461249930b2aece1e8ba3191d9898de8ce41",
+      "old_sha256": "5ee72b5517789ae3d4e42f5dfd3b461249930b2aece1e8ba3191d9898de8ce41",
+      "new_sha256": "13466b7b37a18a3b6afd10c5b9e96fb30b7c370f29a4cda6c9020cfc485a57a4",
       "source": "docs/readme-sync-main",
       "class": "A",
       "status": "committed"
