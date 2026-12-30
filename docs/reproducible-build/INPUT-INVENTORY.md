@@ -1119,3 +1119,7 @@ Linux 全链路和设备验证仍须使用相应构建产物的独立清单。
 ### Docs: v1.0.0-rc Spinning Earth Trilingual README Overhaul
 
 - `README.md`: `13466b7b37a18a3b6afd10c5b9e96fb30b7c370f29a4cda6c9020cfc485a57a4` -> `c20e19a38af19d6287fd543913be79760c779afd89b3e9a0a2930c89a7f4426d` (10068 bytes, Class A, `committed`)
+
+### Docs: Stock HyperOS Single-Partition Install Prerequisite in Trilingual READMEs
+
+- `README.md`: `c20e19a38af19d6287fd543913be79760c779afd89b3e9a0a2930c89a7f4426d` -> `aefbc0d8ddfdcf4b37e2c6e03586c0a168fc9996438073e577f765ba12db0ceb` (10491 bytes, Class A, `committed`)

@@ -37,6 +37,9 @@
 
 ## We Own The Game
 
+> [!IMPORTANT]
+> **Installation prerequisite**: Before installing, you must restore stock Android (**HyperOS**) with a **clean single stock partition layout**. If your tablet previously ran another project (with a modified partition table or leftover partitions/boot entries), installation will fail — flash stock firmware first to restore the single stock partition layout (see [Restore Stock Android (ZH)](docs/zh-CN/restore-android.md)), then run the one-click installer.
+
 > **You only need to do one thing: `fastboot boot piano-installer.img`.**
 > The tablet handles everything else — non-destructive slider partitioning, Wi-Fi, verified downloads, live Dynamic Island / camera / fast-charge / Touch ID patching, UEFI boot setup, and booting straight into a 144 Hz macOS desktop.
 
