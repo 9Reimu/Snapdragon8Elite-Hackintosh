@@ -1115,3 +1115,7 @@ Linux 全链路和设备验证仍须使用相应构建产物的独立清单。
 - `tooling/linux/bootstrap-k27-linux.sh`: `e4f68890de574feaf721a215dbcd4937a203a394f1b0b5cd83b8f89adcedb1c0` -> `7444c0e186f71bf9712414e178720d1b0c55d28a813b94755c8919a0c0a3d7e0` (28956 bytes, Class A, `committed`)
 - `README.md`: `d9b42d85a5b626ddcc062daf12718fbf7ab8f9da90c49f328a7f64b7e2a925e5` -> `46fdc9d45e7db139a998794097953cf2bf9a157a15787f1a9f330e4f6fd3f209` (21406 bytes, Class A, `committed`)
 - `docs/kb/current-state.md`: `85b6c0d4257a9c6bf73842fd3ea6107a9c7d64446127e69fd1b9fc6abaaa6771` -> `a4ffade2d5040ffd8abcf75907c2a702b335716fad43b0cc83b6ebbbb943f5bd` (6513 bytes, Class A, `committed`)
+
+### Docs: v1.0.0-rc Spinning Earth Trilingual README Overhaul
+
+- `README.md`: `13466b7b37a18a3b6afd10c5b9e96fb30b7c370f29a4cda6c9020cfc485a57a4` -> `c20e19a38af19d6287fd543913be79760c779afd89b3e9a0a2930c89a7f4426d` (10068 bytes, Class A, `committed`)

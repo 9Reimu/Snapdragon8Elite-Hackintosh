@@ -5,15 +5,16 @@
 <h1 align="center">Snapdragon8Elite-Hackintosh</h1>
 
 <p align="center">
-  <b>Boot macOS 27 straight from UEFI on a Snapdragon 8 Elite tablet</b><br>
-  Xiaomi Pad 8 Pro · SM8750 · 8-core Oryon · Adreno 830 · macOS 27.3 (26C5035r)
+  <b>v1.0.0-rc · Spinning Earth</b><br>
+  <b>We Own The Game.</b> Bare-metal native macOS 27.3 (26C5035r) on Xiaomi Pad 8 Pro<br>
+  SM8750 · 8-core Oryon · 144 Hz TurnipMetal · Pure-Linux One-Click Graphical Installer
 </p>
 
 <p align="center">
+  <a href="https://github.com/mccding/Snapdragon8Elite-Hackintosh/releases/latest"><img src="https://img.shields.io/badge/Download-v1.0.0--rc%20Spinning%20Earth-0f766e?style=flat-square" alt="Download v1.0.0-rc"></a>
   <img src="https://img.shields.io/badge/SoC-SM8750%20Snapdragon%208%20Elite-111827?style=flat-square" alt="SM8750">
-  <img src="https://img.shields.io/badge/GPU-Adreno%20830%20Metal-b45309?style=flat-square" alt="Adreno 830 Metal">
+  <img src="https://img.shields.io/badge/GPU-144%20Hz%20TurnipMetal-b45309?style=flat-square" alt="144 Hz TurnipMetal">
   <img src="https://img.shields.io/badge/macOS-27.3%20(26C5035r)-1f2937?style=flat-square" alt="macOS 27.3">
-  <img src="https://img.shields.io/badge/Display-120%20%2F%20144%20Hz-0f766e?style=flat-square" alt="120 / 144 Hz">
   <img src="https://img.shields.io/badge/License-MIT-374151?style=flat-square" alt="MIT License">
 </p>
 
@@ -22,214 +23,89 @@
 </p>
 
 <p align="center">
-  <a href="docs/zh-CN/install.md">Install guide (ZH)</a> ·
-  <a href="docs/zh-CN/restore-android.md">Restore stock Android (ZH, no 9008)</a> ·
+  <a href="https://github.com/mccding/Snapdragon8Elite-Hackintosh/releases/latest"><b>Download Latest</b></a> ·
+  <a href="docs/zh-CN/restore-android.md">Restore Stock Android (ZH, no 9008)</a> ·
+  <a href="docs/zh-CN/troubleshooting.md">Troubleshooting (ZH)</a> ·
   <a href="docs/zh-CN/benchmarks.md">Benchmarks</a> ·
-  <a href="docs/reproducible-build/PLAN.md">Reproducible build</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="docs/">Developer Docs</a>
 </p>
 
 > [!IMPORTANT]
-> **Mainline native zero-translation Metal (TurnipMetal) is temporarily on hold and remains under active development.**
-
-> Building from scratch? Start with the [Build Guide](docs/BUILD-GUIDE.md).
-
-> Running into trouble? See the [Troubleshooting Guide (ZH)](docs/zh-CN/troubleshooting.md). Need to return to a stock single-Android partition layout without EDL/9008? See [Restore Stock Android (ZH)](docs/zh-CN/restore-android.md).
+> The public mainline code branch is currently frozen for PRs; mainline native zero-translation Metal (Native Metal V2) is temporarily on hold and remains under active development.
 
 ---
 
+## We Own The Game
+
+> **You only need to do one thing: `fastboot boot piano-installer.img`.**
+> The tablet handles everything else — non-destructive slider partitioning, Wi-Fi, verified downloads, live Dynamic Island / camera / fast-charge / Touch ID patching, UEFI boot setup, and booting straight into a 144 Hz macOS desktop.
+
+```bash
+fastboot boot piano-installer.img
+```
+
+1. Download **`piano-installer.img`** from [**GitHub Releases**](https://github.com/mccding/Snapdragon8Elite-Hackintosh/releases/latest).
+2. Boot the tablet into Fastboot mode, connect USB, and run the single command above.
+3. On the tablet screen, **drag the capacity slider, join Wi-Fi, and tap Start** — full touch and pogo keyboard support, zero further host steps, straight into **144 Hz macOS 27.3**.
+
+> [!TIP]
+> Researchers and contributors looking for manual build instructions, reproducible-build manifests, and historical snapshots (previous public tag `v0.7.6.1`) can browse [`docs/`](docs/) and the [Build Guide](docs/BUILD-GUIDE.md). To return cleanly to stock single-Android partitioning, see [Restore Stock Android (ZH)](docs/zh-CN/restore-android.md).
+
 > [!WARNING]
-> This project is still experimental and is provided as is. A failed flash or boot can leave your device temporarily unbootable or damage your data, so back up first and only try it on a device you can afford to risk. This is independent, non-profit, open-source community work with no official connection to Apple, Qualcomm or Xiaomi. The repository contains no Apple system files and no Qualcomm or Xiaomi firmware.
+> This is experimental, independent open-source community work provided as is, with no official affiliation with Apple, Qualcomm, or Xiaomi. Partitioning and flashing carry data-loss risk — back up first. This repository contains no Apple system files, private keys, or proprietary Qualcomm/Xiaomi firmware.
 
-| Graphical One-Click Installer | Everyday Ecosystem | Safe Testing & Multi-Boot |
+---
+
+## Why Spinning Earth
+
+| One-Click Graphical Installer | Full Native Experience | Safe Dual-Boot & OTA |
 | --- | --- | --- |
-| `1.0.0-rc Spinning Earth`: 60 FPS dual-icon Silk boot + touch UI + WCN7860 Wi-Fi 7 + auto clock sync & CN mirrors | 120 / 144 Hz display, side fingerprint & Face ID, Wi-Fi 7, full Bluetooth, AirDrop, fast charging & deep sleep | Zero-write `fastboot boot` testing + UniXNU multi-OS switching (macOS / HyperOS / Linux / Fastboot) |
+| Pure-Linux graphical installer with touch & pogo keyboard, non-destructive dynamic slider, Ed25519 signature verification, and automatic mirror selection | Bare-metal native macOS 27.3 (not a VM, not cloud streaming): 144 Hz TurnipMetal, on-demand Dynamic Island, dual cameras, Face ID & Touch ID, 67W fast charging | 60 FPS Silk2 UEFI boot menu, 2-strike automatic BootGuard rollback, one-tap switch back to stock HyperOS, and host-free online OTA updates |
 
-## Architecture & Boot Chain
-
-```text
-fastboot boot (testing)  ──► RAM image (UEFI FD + k27 kernel + ADT + payload)
-                              │
-                              ▼
-                         DarwinBoot ──► XNU (EL1) + native drivers
-
-Disk install            ──► ABL → BootShim + UniXNU FD → boot menu (unixnu.toml)
-                              │
-                              ▼
-                         ESP partition payload ──► DarwinBoot ──► XNU (EL1) + native drivers
-```
-
-Zero-translation pipeline comparison:
-
-```text
-This project: Metal (AIR) → NIR → IR3 → PM4 → Adreno 830      Zero Vulkan / Turnip overhead
-Traditional:  Metal → Vulkan / Turnip → IR3 → PM4 → Adreno 830  Translation-layer overhead
-```
-
-The kernel is the k27 port of Apple's open-source XNU (xnu-12377 + patches), maintained standalone in this repository under `k27/`, with SM8750 / Adreno 830 upstream reference from `yzddmr6/onepluspad-2pro-macos` (OnePlus Pad 2 Pro). All Xiaomi Pad 8 Pro native drivers, the Native Metal V2 zero-translation GPU path (AIR → NIR → IR3 → PM4), BO/fence closure, full Bluetooth, and multi-OS switching are maintained in this single repository, and all kexts are linked into a Kernel Collection together with the kexts shipped with macOS 27.3.
-
-## Benchmarks
-
-Measured on the same Xiaomi Pad 8 Pro (Geekbench 7):
-
-| Test | macOS 27.3 (native zero-translation) | Same-device reference (Debian / Windows) | Notes & comparison |
-| --- | ---: | ---: | --- |
-| CPU single-core | **2,479** | Debian `2,639` / Windows `2,350` | **93.9%** of same-device Debian (fix13 measured log) |
-| CPU multi-core | **8,717** | Debian `9,326` / Windows `9,000` | **93.5%** of same-device Debian (fix13 measured log) |
-| GPU Metal | **12,095** | Windows `18,800` (documentation reference) | **100% native zero-translation**; fix13 was `12,022` (11/11 subtests passed) |
-
-The historical translation-path peak was 14,387; mainline native zero-translation Metal (TurnipMetal) is temporarily on hold and remains under active development. Scores will be re-run on the final release. Methodology and per-version optimization notes are in [Benchmarks](docs/zh-CN/benchmarks.md).
+---
 
 ## Hardware Support & Roadmap
 
 | Subsystem / Feature | Status | Notes |
 | --- | :---: | --- |
-| **CPU** · Oryon 8-core | ✅ | Full SMP with stock-aligned frequency curve and thermal throttling |
-| **Memory** · 8 / 12 / 16 / 24 GB | ✅ | Automatic memory discovery (22.99 GiB usable measured on 24 GB) |
-| **GPU** · Adreno 830 | ✅ | Desktop compositing, liquid & dynamic wallpapers (mainline native zero-translation temporarily on hold; under active development) |
-| **NPU / ANE** · Hexagon V79 | ✅ | Hexagon V79 NPU & Apple Neural Engine with Live Text and Copy Subject |
-| **Display** · Built-in 120 / 144 Hz | ✅ | **120 Hz / 144 Hz** high refresh rate, native HiDPI scaling, Night Shift, screenshots, System Settings auto-brightness |
-| **Storage** · UFS 4.0 / APFS | ✅ | Native UFS 4.0 storage and persistent APFS system installation |
-| **Input** · Touchscreen | ✅ | Native multi-touch gestures (tap, long-press, scroll, pinch zoom, rotate, palm rejection) and screen rotation |
-| **Input** · Keyboard cover / trackpad | ✅ | Native keyboard and smooth trackpad (login window and boot menu) |
-| **Input** · Physical buttons | ✅ | Tablet power (short-press lock / long-press shutdown) and volume keys enabled by default (`piano-input=1`) |
-| **Network** · Wi-Fi 7 (WCN7860) | ✅ | Bound to `en0`, auto-connect on boot, toggle control, auto-reconnect |
-| **Wireless** · Bluetooth | ✅ | Keyboards, mice/trackpads, headphones/speakers audio, phone pairing |
-| **Ecosystem** · AirDrop / Handoff | ✅ | Bidirectional AirDrop, Handoff and Apple ecosystem features |
-| **Audio** · Speakers / microphone | ✅ | Stock Dolby speakers, built-in microphone with noise reduction and full-duplex audio |
-| **Power** · Battery & charging | ✅ | Fast-charge management (HyperOS 4 67W MiPPS / PPS), battery/charging status, and 80% charge limit |
-| **Imaging** · Camera | ✅ | Front & rear 1080p30 (Spectra TFE 980) + rear autofocus, Photo Booth live preview and video recording |
-| **Biometrics** · Fingerprint (Touch ID) | ✅ | Side power-button fingerprint unlock (lock screen unlock, `sudo` auth, zero-step automatic extraction; native "Touch ID & Password" System Settings integration finishing live verification) |
-| **Biometrics** · Face ID | ✅ | `1.0.0-rc` preinstalls [RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano) (`RecognizeMe.app`, GPL-3.0 open source) + `PianoIslandFaceID.app` (closed-source prebuilt Dynamic Island animation) + login autostart; grant permissions and enroll on first boot |
-| **Media** · Hardware video decode | ✅ | H.264 / HEVC / VP9 / AV1 hardware decoding in Safari, QuickTime, and Chrome |
-| **Media** · Hardware video encode | ✅ | H.264 / HEVC hardware encoding (Iris VPU / VideoToolbox) |
-| **Browser** · GPU acceleration | ✅ | Native WebGL 2 and WebGPU in Safari / Chrome |
-| **Installer** · Graphical one-click installer | ✅ | **`1.0.0-rc Spinning Earth`**: 60 FPS dual-icon Silk boot + touch UI + WCN7860 Wi-Fi 7 + auto clock sync & CN mirror proxy |
-| **Boot** · Multi-OS switching | ✅ | UEFI Silk 60 FPS parallax boot menu (macOS / HyperOS / Linux / Fastboot, pogo keyboard and quiet boot) |
-| **Desktop & Build** · Tooling | ✅ | System Dynamic Island, default `PianoStatus.app` menu bar monitor (charging protocol / power / system status), and pure-Linux build and install |
-| **Peripherals** · USB Host / OTG | ✅ | USB-C 10 Gbps (UASP), external NVMe verified at 584 MB/s read / 695 MB/s write |
-| **Apps** · Third-party Metal apps | ✅ | Mainstream third-party Metal apps, graphics software, and games run smoothly |
-| **Display** · External display (USB-C DP) | ⏳ | Driver complete; pending live hardware verification |
-| **Input** · Auto-rotation | 🔧 | Sensor data working; auto-rotation in progress |
-| **Power** · Sleep & wake | ✅ | SM8750 hardware sleep & wake, sleep power optimization, panel cold wake, and `CXSD` / `DDR` deep sleep |
-| **Imaging** · FaceTime | ⏳ | Pending hardware verification |
+| **OS** · Bare-metal native macOS 27.3 | ✅ | Runs directly on SM8750 hardware (no VM, no cloud PC) with persistent native APFS storage |
+| **Devices** · All Xiaomi Pad 8 Pro SKUs | ✅ | Supports 256 / 512 / 1024 GB storage and automatic 8 / 12 / 16 / 24 GB RAM detection |
+| **Installer** · Pure-Linux graphical one-click | ✅ | Touch + pogo keyboard, non-destructive dynamic slider, Ed25519 verification, 60 FPS Silk2 UEFI, 2-strike BootGuard rollback, and online OTA |
+| **Boot** · Lossless dual-boot switching | ✅ | One-tap switching between macOS and stock HyperOS while preserving factory boot-verification layout |
+| **GPU** · 144 Hz TurnipMetal | ✅ | Full GPU acceleration with 120 / 144 Hz refresh, native HiDPI scaling, Night Shift, and auto-brightness |
+| **Desktop** · Native Dynamic Island | ✅ | On-demand display with no permanent black pill |
+| **Imaging** · Dual native cameras (CMIO) | ✅ | Front & rear 1080p30 + rear autofocus, automatically configured during installation for system apps |
+| **Biometrics** · Face ID | ✅ | Preinstalls [RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano) (GPL-3.0) + standalone Face ID Dynamic Island add-on; grant permissions and enroll on first boot, with a desktop uninstall script included |
+| **Biometrics** · Side Touch ID | ✅ | Side power-button fingerprint unlock (lock screen & `sudo`), automatically extracted from your own device during install |
+| **Power** · 67W Xiaomi MiPPS fast charge | ✅ | Automatically extracted and enabled MiPPS / PPS charging protocol with 80% charge limit |
+| **Power** · Deep sleep | ✅ | Hardware sleep, panel cold wake, and low-power deep sleep |
+| **Network** · Wi-Fi 7 (WCN7860) | ✅ | Fixed `en0` with auto-connect and automatic reconnect |
+| **Wireless** · Bluetooth & AirDrop | ✅ | Keyboards, mice, Bluetooth audio, phone pairing, AirDrop, and Handoff |
+| **Audio** · Quad speakers / mic | ✅ | Stock Dolby quad speakers and built-in microphone |
+| **Input** · Touch / pogo keyboard / buttons | ✅ | Multi-touch gestures, magnetic keyboard & trackpad, power and volume buttons enabled out of the box |
+| **Media** · Hardware video codec | ✅ | H.264 / HEVC / VP9 / AV1 hardware decode, H.264 / HEVC encode, native browser WebGL 2 / WebGPU |
+| **NPU / ANE** · Hexagon V79 | ✅ | Live Text and Copy Subject support |
+| **Storage** · UFS 4.0 / APFS | ✅ | Native high-speed UFS 4.0 I/O with dynamic APFS sizing |
+| **Peripherals** · USB-C 10 Gbps / OTG | ✅ | High-speed external storage and standard USB peripherals |
+| **Telemetry** · `PianoStatus` | ✅ | Menu bar monitor for charging protocol, system power draw, and hardware status |
+| **Display** · External display (USB-C DP) | ⏳ | Driver complete; pending live acceptance |
+| **Input** · Auto-rotation | 🔧 | Sensor data working; rotation tuning in progress |
+| **Imaging** · FaceTime | ⏳ | Pending live verification |
 
 ✅ Verified on real hardware · 🔧 In debugging · ⏳ To be verified
 
-Supported scope: Xiaomi Pad 8 Pro · stock ROM OS4.0.0 / OS4.0.5 · 120 Hz / 144 Hz and side fingerprint are supported (native "Touch ID & Password" System Settings integration finishing live verification).
+---
 
-## Quick Start
+## License & Credits
 
-Full steps are in the **[Installation guide](docs/zh-CN/install.md)**. To restore the stock single-Android partition layout without EDL/9008, see **[Restore Stock Android (ZH)](docs/zh-CN/restore-android.md)**. Roughly:
+Original code is released under the [MIT License](LICENSE); third-party notices live in [NOTICE](NOTICE). Full pinned reference index: [`refs/INDEX.md`](refs/INDEX.md). Issues and feedback: [GitHub Issues](https://github.com/mccding/Snapdragon8Elite-Hackintosh/issues).
 
-```bash
-bash tools/doctor.sh
-python3 tools/gen-identity.py
-python3 tools/install-volatile.py
-fastboot boot boot-piano-macos-ram-<variant>.img
-```
-
-- [`tools/gen-identity.py`](tools/gen-identity.py) ([direct download](https://github.com/mccding/Snapdragon8Elite-Hackintosh/raw/main/tools/gen-identity.py)): generates serial number, MAC prefix and platform UUID.
-- [`tools/install-volatile.py`](tools/install-volatile.py) ([direct download](https://github.com/mccding/Snapdragon8Elite-Hackintosh/raw/main/tools/install-volatile.py)): auto-detects 12 / 16 / 24 GB RAM, verifies SHA-256, and prints the exact `fastboot boot` command.
-
-> [!IMPORTANT]
-> Every device must generate its own identity with `gen-identity.py`. Never copy someone else's `config/machine.env`, and never commit your own (it is mode 0600 and excluded by `.gitignore`).
-
-### Before Upgrading: Clean Install vs. Existing Persistent Disk
-
-- **Clean install (first boot or newly built persistent Data volume)**: run `fastboot boot boot-piano-macos-ram-<variant>.img` directly — it boots straight to the desktop with no extra step.
-- **Upgrading an existing persistent disk across versions (e.g., `v0.7.6 → v0.7.6.1` — REQUIRED BEFORE BOOTING)**:
-  1. **Do NOT `fastboot boot` the new image directly onto an older persistent disk**: the new Kernel Collection's TrustCache enforces the new CDHash for `/Library/GPUBundles/NativeAdrenoMetalV2.bundle` and userland binaries. Booting with stale userland files on disk stalls at the Apple progress bar.
-  2. **Apply `userland-update.tar` inside your currently working macOS first**: copy the newly built `out/userland/userland-update.tar` to macOS, extract it, and run:
-
-     ```bash
-     tar -xf userland-update.tar
-     sudo sh apply-update.sh
-     ```
-
-     `apply-update.sh` updates `NativeAdrenoMetalV2`, HiDPI display overrides, the NPU/ANE runtime, the offline-baked camera `sysext-seed`, and userland daemons, and automatically heals `Wi-Fi → en0` under `--live` (~15 s, preserving all Wi-Fi credentials, accounts, and user data).
-  3. Reboot into Fastboot and run `fastboot boot <new-image.img>`.
-  4. **Recovery if you already booted the new image and stalled on the Apple progress bar**: no wipe or reinstall needed — keep USB connected, open the USB debug serial root shell (e.g., `/dev/cu.usbmodem*` on macOS), run `sudo sh apply-update.sh`, and reboot/re-boot the new image.
-
-### Essential Steps for Full Parity (Userland Update / AirDrop / Hexagon NPU / 4-OS Multi-Boot)
-
-1. **Required on every upgrade/deploy: update userland (`userland-update.tar` + `sudo sh apply-update.sh`)**:
-   - Replacing only the kernel or boot image without running `apply-update.sh` misses the 1080p30 camera extension, AirDrop Bluetooth patch, NPU daemon, updated Metal V2 bundle, and removal of obsolete components; extract `userland-update.tar` and run `sudo sh apply-update.sh` in your working macOS before rebooting into the new image.
-2. **AirDrop**:
-   - Provide your own valid Apple 3-codes (`--serial` / `--mlb` / `--rom`, with `ROM` aligned to the real Wi-Fi/BT adapter identity; the public repository never ships 3-codes);
-   - Complete the `parity` step in `tooling/linux/build-all-linux.sh` (extracts and re-signs `bluetoothd` and updates the TrustCache), then boot macOS, run `sudo sh apply-update.sh` from `userland-update.tar`, and reboot.
-3. **Hexagon NPU (CDSP / Live Text)**:
-   - `build-all-linux.sh` only builds and bundles `piano-npud` and the Hexagon DSP runtime when the build host has a `clang` supporting `--target=hexagon` **and** a `dsp` partition dump extracted from your own tablet (`tooling/cdsp-npu/extract_dsp_ext4.py`, or `PIANO_DSP_IMG` / `PIANO_DSP_DIR`; proprietary Qualcomm firmware is not shipped in this repository);
-   - If Hexagon `clang` is missing, the script skips NPU with a notice rather than failing — install the toolchain and supply the `dsp` image, then rebuild.
-4. **Offline 4-OS Multi-Boot Menu (Silk 60 FPS: `macOS / HyperOS / Linux / Fastboot`)**:
-   - `build-all-linux.sh` defaults to producing a temporary `fastboot boot` RAM image. To boot directly into the 4-entry menu without a host PC:
-     1. Run `tooling/switch/pack-selector.py` to combine your stock Android `boot.img` + `firmware/selector` + the new `PIANO.fd` into a dual-boot `boot.img`, and flash it to your active `boot` slot;
-     2. Under Linux, mount the FAT32 ESP (e.g. `/boot/efi`) and run `tooling/linux/deploy-esp-multiboot.py` to populate `EFI/UniXNU/` (auto-detects `adopted` memory mode and magnetic keyboard firmware `/lib/firmware/nanosic/piano/MCU_Upgrade.bin`; supports `--data-store-lba`, `--linux-kernel` / `--linux-dtb`, and `--logo-bmp` custom boot logo).
-5. **Physical Buttons (Power / Volume+ / Volume-)**:
-   - `v0.7.5` enables `piano-input=1` by default in `configs/profiles/piano-120hz-v2.toml` (placed in the `/chosen/piano-boot-args-ram` ADT tail for split-ADT builds, or directly in `unixnu.toml` for non-split builds);
-   - Upgrading from an older build without rebuilding the ADT: mount the ESP under Linux, append `piano-input=1` to the `macos` `args` line in `/boot/efi/EFI/UniXNU/unixnu.toml` (keeping the line `< 1024 B`). After booting macOS, verify with `ioreg -r -c PianoInput` and test short-press lock, long-press power, and volume keys.
-6. **Face ID (preinstalled by `1.0.0-rc`; standalone GPL-3.0 repo `RecognizeMe-piano`)**:
-   - **Out-of-the-box in `1.0.0-rc` (preinstalled by default)**: the one-click installer preinstalls **`RecognizeMe.app`** (Face ID core, GPL-3.0 open source; corresponding source in [RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano)) + **`PianoIslandFaceID.app`** (custom Dynamic Island unlock animation, standalone closed-source prebuilt add-on) + login autostart. On first desktop boot, simply grant **Camera** and **Accessibility** permissions under System Settings → Privacy & Security and enroll your face under System Settings → Face ID (no separate repository download needed; an uninstall script is retained to revert at any time).
-   - **Standalone Download / Legacy Installs (optional)**: download the prebuilt packages from the official release page [RecognizeMe-piano v0.7.5 Release](https://github.com/mccding/RecognizeMe-piano/releases/tag/v0.7.5):
-
-     1. **Face ID Core (required, GPL-3.0 open source)**: download **`RecognizeMe-piano-v0.7.5-arm64.zip`** → unzip and double-click **`install.command`** (enter your login password once) → grant **Camera** and **Accessibility** when prompted under System Settings → Privacy & Security → open System Settings → Face ID and enroll your face to unlock from the lock screen.
-     2. **Custom Dynamic Island Unlock Animation (optional, standalone closed-source prebuilt add-on)**: download **`PianoIslandFaceID-v0.7.5-arm64e.zip`** → unzip and double-click **`install.command`** → **no reboot and no ESP changes required**, takes effect on the lock screen immediately (skipping it automatically uses RecognizeMe's built-in animation; double-click **`uninstall.command`** to revert).
-
-   - **Build from Source with Xcode (optional, for developers)**
-
-     Clone the repo with the `AntiSpoofLiveness` submodule and Git LFS model weights, build the `RecognizeMe` and `RecognizeMeSettings` schemes, ad-hoc sign, and install:
-
-     ```bash
-     git clone --recurse-submodules -b feat/piano-camera-native-ui https://github.com/mccding/RecognizeMe-piano.git
-     cd RecognizeMe-piano && git lfs pull && git submodule foreach git lfs pull
-     xcodebuild -project RecognizeMe.xcodeproj -scheme RecognizeMe -configuration Release -arch arm64 \
-       -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGN_REQUIRED=NO CODE_SIGN_ALLOWED=YES \
-       ENABLE_HARDENED_RUNTIME=NO ENABLE_ENHANCED_SECURITY=NO AD_HOC_CODE_SIGNING_ALLOWED=YES build
-     xcodebuild -project RecognizeMe.xcodeproj -scheme RecognizeMeSettings -configuration Release -arch arm64 \
-       -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGN_REQUIRED=NO CODE_SIGNING_ALLOWED=YES \
-       ENABLE_HARDENED_RUNTIME=NO ENABLE_ENHANCED_SECURITY=NO AD_HOC_CODE_SIGNING_ALLOWED=YES build
-     codesign --force --deep --sign - --entitlements RecognizeMe/RecognizeMe.entitlements build/Build/Products/Release/RecognizeMe.app
-     codesign --force --deep --sign - build/Build/Products/Release/RecognizeMe.prefPane
-     ```
-
-     Install to `/Applications/RecognizeMe.app` and `/Library/PreferencePanes/RecognizeMe.prefPane`, grant **Camera** and **Accessibility** in System Settings → Privacy & Security, add `~/Library/LaunchAgents/ryo.RecognizeMe.agent.plist` (`--background`, `LimitLoadToSessionType = Aqua`, `KeepAlive = { Crashed = true }`), then enroll your face in System Settings → Face ID.
-
-`build.sh`, `verify.sh` and the containerized build are in progress — see [docs/reproducible-build/PLAN.md](docs/reproducible-build/PLAN.md).
-
-## Repository Layout
-
-| Path | Contents |
+| Area | Projects |
 | --- | --- |
-| [`tools/`](tools/) | Build and verification tools: `doctor.sh`, `gen-identity.py` ([direct download](https://github.com/mccding/Snapdragon8Elite-Hackintosh/raw/main/tools/gen-identity.py)), `install-volatile.py`, `repro-check.py` ready; `build.sh` / `verify.sh` in progress |
-| [`docs/`](docs/) | Documentation: installation guide, benchmarks, reproducible-build plan and evidence |
-| [`config/`](config/) | Per-machine config template (`machine.env.example`) |
-| [`reviews/`](reviews/) | Review records |
-| [`refs/INDEX.md`](refs/INDEX.md) | Pinned upstream reference snapshot index |
-| [`drivers/`](drivers/) | Native kext drivers (`NativeUfs`, `PianoA830`, `PianoBluetooth`, etc.) |
-| [`metal-v2/`](metal-v2/) | Native Metal V2: PM4 / AIR→IR3 pipeline and FFI |
-| [`k27/`](k27/) | k27 kernel patches and ADT tooling |
-| [`tooling/`](tooling/) | Persistence, boot image, firmware and KC toolchain |
-| [`configs/`](configs/) | Kext order, keep-set and userland manifest |
-| [`tools/`](tools/) | Build entry points and gates: `doctor.sh`, `gen-identity.py`, `install-volatile.py`, `repro-check.py`, `check-kc-gates.py` (5 KC/image binary hard gates) |
-
-## Contributing
-
-Feedback goes to [GitHub Issues](https://github.com/mccding/Snapdragon8Elite-Hackintosh/issues) and contributions via pull requests. Every PR must pass `doctor.sh → build.sh → verify.sh`, update `inventory.json`, pass `tools/repro-check.py`, and contain no binaries or personal data; device changes need RAM-boot evidence. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Credits
-
-| Area | Projects & notes |
-| --- | --- |
-| **Kernel, boot & toolchain** | [apple-oss-distributions/xnu](https://github.com/apple-oss-distributions/xnu) (Apple open-source XNU) · [Droid-VM/macOS-DroidVM](https://github.com/Droid-VM/macOS-DroidVM) (k27 kernel, KC toolchain, and seed lineage) · [Project-Silicium/Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium) (UEFI firmware framework) · [UniXNU](https://github.com/UniXNU/UniXNU) (organization: UniXNU, NativeMetal, Ath12kWifi, DarwinBoot, ArmDTPlatform, AdrenoMetal, GopFramebuffer, UniXNU-sm8550-common) · [AFK-surf/xnulinux](https://github.com/AFK-surf/xnulinux) (XNU/Linux boot and kernel reference) · [mccding/UniXNU-sheng](https://github.com/mccding/UniXNU-sheng) (UniXNU-sheng branch reference) · [torvalds/linux](https://github.com/torvalds/linux) (`drm/msm` / `dma-buf` / `fastrpc` design reference) |
-| **GPU & native Metal pipeline** | [gdsjzh/SnapMetal](https://github.com/gdsjzh/SnapMetal) (native zero-translation Metal reference) · [mesa/mesa](https://gitlab.freedesktop.org/mesa/mesa) (freedreno / ir3 / adreno_pm4 design reference) · [Snapintosh/air2ir3](https://github.com/Snapintosh/air2ir3) (AIR → IR3 shader compilation reference) · [Snapintosh/SnapAdreno](https://github.com/Snapintosh/SnapAdreno) (Adreno driver reference) · [ry-diffusion/Crimson](https://github.com/ry-diffusion/Crimson) (GPU / shader pipeline reference) |
-| **Device & wireless / ecosystem drivers** | [yzddmr6/onepluspad-2pro-macos](https://github.com/yzddmr6/onepluspad-2pro-macos) (OnePlus Pad 2 Pro · SM8750 / Adreno 830 core reference) · [IssacL04/UniXNU-sm8750-common](https://github.com/IssacL04/UniXNU-sm8750-common) (Sm8750Platform kits) · [yzddmr6/xiaomipad-8pro-mainline](https://github.com/yzddmr6/xiaomipad-8pro-mainline) (mainline Linux kernel reference) · [u0er/Unixnu-WCN7860-WiFiDriver](https://github.com/u0er/Unixnu-WCN7860-WiFiDriver) (WCN7860 Wi-Fi driver reference) · [zheznanohana/nekodrop](https://github.com/zheznanohana/nekodrop) (AirDrop / AWDL protocol reference) · [slwyts/Project-SunUEFI](https://github.com/slwyts/Project-SunUEFI) (SunUEFI boot and partition naming origin) |
-| **Tools & community contributions** | [sqlsec/Snapdragon-Hackintosh](https://github.com/sqlsec/Snapdragon-Hackintosh) (Major Contribution) |
-
-And all contributors. Full list: `refs/INDEX.md`.
-
-## License
-
-This project's original code is released under the [MIT License](LICENSE); third-party code is described in [NOTICE](NOTICE). Each source file follows the license in its header.
+| **Kernel, boot & toolchain** | [apple-oss-distributions/xnu](https://github.com/apple-oss-distributions/xnu) · [Droid-VM/macOS-DroidVM](https://github.com/Droid-VM/macOS-DroidVM) · [Project-Silicium/Mu-Silicium](https://github.com/Project-Silicium/Mu-Silicium) · [UniXNU](https://github.com/UniXNU/UniXNU) · [AFK-surf/xnulinux](https://github.com/AFK-surf/xnulinux) · [mccding/UniXNU-sheng](https://github.com/mccding/UniXNU-sheng) · [torvalds/linux](https://github.com/torvalds/linux) |
+| **GPU & Metal pipeline** | [gdsjzh/SnapMetal](https://github.com/gdsjzh/SnapMetal) · [mesa/mesa](https://gitlab.freedesktop.org/mesa/mesa) · [Snapintosh/air2ir3](https://github.com/Snapintosh/air2ir3) · [Snapintosh/SnapAdreno](https://github.com/Snapintosh/SnapAdreno) · [ry-diffusion/Crimson](https://github.com/ry-diffusion/Crimson) |
+| **Device & wireless / ecosystem** | [yzddmr6/onepluspad-2pro-macos](https://github.com/yzddmr6/onepluspad-2pro-macos) · [IssacL04/UniXNU-sm8750-common](https://github.com/IssacL04/UniXNU-sm8750-common) · [yzddmr6/xiaomipad-8pro-mainline](https://github.com/yzddmr6/xiaomipad-8pro-mainline) · [u0er/Unixnu-WCN7860-WiFiDriver](https://github.com/u0er/Unixnu-WCN7860-WiFiDriver) · [zheznanohana/nekodrop](https://github.com/zheznanohana/nekodrop) · [slwyts/Project-SunUEFI](https://github.com/slwyts/Project-SunUEFI) |
+| **Community & Face ID** | [sqlsec/Snapdragon-Hackintosh](https://github.com/sqlsec/Snapdragon-Hackintosh) · [mccding/RecognizeMe-piano](https://github.com/mccding/RecognizeMe-piano) (GPL-3.0) |
 
 ## Support
 
